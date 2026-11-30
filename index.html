@@ -1277,6 +1277,151 @@
 
     // ==================== Ho-giah：每月每年總覽 + 各種存錢計畫 ====================
     let hgYear = null;
+
+    // 每月花費走勢（長條＝當月花費，虛線＝當月預存，純 SVG）
+    function buildSpentTrend(rows, year) {
+      if (!rows.some((r) => r.hasSpent)) return '';
+      const pts = rows.map((r) => ({ m: r.c.date.getMonth() + 1, spent: r.hasSpent ? r.spent : null, budget: r.budget }));
+      const vals = pts.flatMap((p) => [p.spent || 0, p.budget || 0]);
+      const maxV = Math.max(...vals, 1);
+      const raw = maxV / 4;
+      const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+      const n = raw / pow;
+      const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow;
+      const hi = Math.ceil(maxV / step) * step;
+      const W = 320, H = 170, L = 44, R = 10, T = 14, B = 24;
+      const slot = (W - L - R) / pts.length;
+      const cx = (i) => L + slot * i + slot / 2;
+      const y = (v) => T + ((H - T - B) * (hi - v)) / hi;
+      const short = (v) => (Math.abs(v) >= 10000 ? (v / 10000).toFixed(v % 10000 === 0 ? 0 : 1) + '萬' : Math.round(v).toLocaleString());
+      let grid = '';
+      for (let v = 0; v <= hi + 1e-6; v += step) {
+        grid += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${v === 0 ? '#475569' : '#1E293B'}" stroke-width="1"/>` +
+          `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#94A3B8">${short(v)}</text>`;
+      }
+      const bw = Math.min(22, slot * 0.55);
+      const bars = pts.map((p, i) => p.spent === null ? '' :
+        `<rect x="${(cx(i) - bw / 2).toFixed(1)}" y="${y(p.spent).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, y(0) - y(p.spent)).toFixed(1)}" rx="3" fill="#FBBF24" fill-opacity="0.9"/>` +
+        (pts.length <= 12 ? `<text x="${cx(i).toFixed(1)}" y="${(y(p.spent) - 4).toFixed(1)}" text-anchor="middle" font-size="7.5" fill="#FDE68A">${short(p.spent)}</text>` : '')).join('');
+      const budgetLine = pts.map((p, i) => (i ? 'L' : 'M') + cx(i).toFixed(1) + ' ' + y(p.budget).toFixed(1)).join(' ');
+      const budgetDots = pts.map((p, i) => `<circle cx="${cx(i).toFixed(1)}" cy="${y(p.budget).toFixed(1)}" r="2.5" fill="#38BDF8"/>`).join('');
+      const xl = pts.map((p, i) => `<text x="${cx(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="8" fill="#94A3B8">${p.m}月</text>`).join('');
+      return `
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-white">${year} 年每月花費走勢</div>
+            <div class="flex items-center gap-3 text-[10px]">
+              <span class="text-amber-300"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400 align-middle mr-1"></span>花費</span>
+              <span class="text-sky-300"><span class="inline-block w-3 border-t border-dashed border-sky-400 align-middle mr-1"></span>預存</span>
+            </div>
+          </div>
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="每月花費走勢">
+            ${grid}${bars}
+            <path d="${budgetLine}" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="4 3"/>
+            ${budgetDots}${xl}
+          </svg>
+          <div class="text-[10px] text-slate-500">長條只畫有填「當月花費」的月份；虛線是當月的預存合計，可以看出花費有沒有超過預存。</div>
+        </div>`;
+    }
+
+    // 每月餘額走勢（各銀行餘額合計，純 SVG）
+    function buildBalanceTrend(rows, year) {
+      const pts = rows.filter((r) => r.balance !== 0 || r.balance === 0).map((r) => ({ m: r.c.date.getMonth() + 1, v: r.balance }));
+      if (!pts.length) return '';
+      const maxV = Math.max(...pts.map((p) => p.v));
+      const minV = Math.min(0, ...pts.map((p) => p.v));
+      const niceStep = (range) => { const raw = range / 4; const pow = Math.pow(10, Math.floor(Math.log10(raw || 1))); const n = raw / pow; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow; };
+      const step = niceStep(maxV - minV || 1);
+      const lo = Math.floor(minV / step) * step;
+      const hi = Math.ceil(maxV / step) * step || step;
+      const W = 320, H = 170, L = 44, R = 10, T = 14, B = 24;
+      const x = (i) => (pts.length === 1 ? L + (W - L - R) / 2 : L + ((W - L - R) * i) / (pts.length - 1));
+      const y = (v) => T + ((H - T - B) * (hi - v)) / (hi - lo);
+      const short = (v) => (Math.abs(v) >= 10000 ? (v / 10000).toFixed(v % 10000 === 0 ? 0 : 1) + '萬' : Math.round(v).toLocaleString());
+      let grid = '';
+      for (let v = lo; v <= hi + 1e-6; v += step) {
+        grid += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${v === 0 ? '#475569' : '#1E293B'}" stroke-width="1"/>` +
+          `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#94A3B8">${short(v)}</text>`;
+      }
+      const line = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
+      const area = `${line} L${x(pts.length - 1).toFixed(1)} ${y(Math.max(lo, 0)).toFixed(1)} L${x(0).toFixed(1)} ${y(Math.max(lo, 0)).toFixed(1)} Z`;
+      const dots = pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" fill="#E2E8F0"/>` +
+        (pts.length <= 12 ? `<text x="${x(i).toFixed(1)}" y="${(y(p.v) - 6).toFixed(1)}" text-anchor="middle" font-size="7.5" fill="#E2E8F0">${short(p.v)}</text>` : '')).join('');
+      const xl = pts.map((p, i) => `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="8" fill="#94A3B8">${p.m}月</text>`).join('');
+      const first = pts[0].v, last = pts[pts.length - 1].v, diff = last - first;
+      return `
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-white">${year} 年每月餘額走勢</div>
+            <div class="text-[11px] font-mono ${diff >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${diff >= 0 ? '+' : '-'}${fmt(Math.abs(diff))}</div>
+          </div>
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="每月餘額走勢">
+            <defs><linearGradient id="balFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38BDF8" stop-opacity="0.35"/><stop offset="1" stop-color="#38BDF8" stop-opacity="0"/></linearGradient></defs>
+            ${grid}
+            <path d="${area}" fill="url(#balFill)"/>
+            <path d="${line}" fill="none" stroke="#38BDF8" stroke-width="2"/>
+            ${dots}${xl}
+          </svg>
+          <div class="text-[10px] text-slate-500">各銀行「帳戶總餘額」合計；右上角是這一年第一個月到最後一個月的變化。</div>
+        </div>`;
+    }
+
+    // 每月儲蓄率 / 預存率走勢（純 SVG，不用額外套件）
+    function buildTrend(rows, year) {
+      if (!rows.length) return '';
+      const pts = rows.map((r) => {
+        const base = r.income + r.extra;
+        return {
+          m: r.c.date.getMonth() + 1,
+          save: r.hasSpent && base > 0 ? ((base - r.spent) / base) * 100 : null,
+          alloc: r.income > 0 ? (r.budget / r.income) * 100 : null
+        };
+      });
+      const vals = [];
+      pts.forEach((p) => { if (p.save !== null) vals.push(p.save); if (p.alloc !== null) vals.push(p.alloc); });
+      if (!vals.length) return '';
+      const lo = Math.min(0, Math.floor(Math.min(...vals) / 20) * 20);
+      const hi = Math.max(100, Math.ceil(Math.max(...vals) / 20) * 20);
+      const W = 320, H = 160, L = 34, R = 10, T = 12, B = 24;
+      const x = (i) => (pts.length === 1 ? L + (W - L - R) / 2 : L + ((W - L - R) * i) / (pts.length - 1));
+      const y = (v) => T + ((H - T - B) * (hi - v)) / (hi - lo);
+      const step = hi - lo > 120 ? 50 : 20;
+      let grid = '';
+      for (let v = lo; v <= hi; v += step) {
+        grid += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${v === 0 ? '#475569' : '#1E293B'}" stroke-width="1"/>` +
+          `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#94A3B8">${v}%</text>`;
+      }
+      const path = (key) => {
+        let d = '', pen = false;
+        pts.forEach((p, i) => {
+          if (p[key] === null) { pen = false; return; }
+          d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[key]).toFixed(1) + ' ';
+          pen = true;
+        });
+        return d;
+      };
+      const dots = (key, color, label) => pts.map((p, i) => p[key] === null ? '' :
+        `<circle cx="${x(i).toFixed(1)}" cy="${y(p[key]).toFixed(1)}" r="3" fill="${color}"/>` +
+        (label ? `<text x="${x(i).toFixed(1)}" y="${(y(p[key]) - 6).toFixed(1)}" text-anchor="middle" font-size="8" fill="${color}">${p[key].toFixed(0)}%</text>` : '')).join('');
+      const xl = pts.map((p, i) => `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="8" fill="#94A3B8">${p.m}月</text>`).join('');
+      return `
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-white">${year} 年每月儲蓄率走勢</div>
+            <div class="flex items-center gap-3 text-[10px]">
+              <span class="text-emerald-300"><span class="inline-block w-3 h-0.5 bg-emerald-400 align-middle mr-1"></span>儲蓄率</span>
+              <span class="text-sky-300"><span class="inline-block w-3 border-t border-dashed border-sky-400 align-middle mr-1"></span>預存率</span>
+            </div>
+          </div>
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="每月儲蓄率走勢">
+            ${grid}
+            <path d="${path('alloc')}" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <path d="${path('save')}" fill="none" stroke="#34D399" stroke-width="2"/>
+            ${dots('alloc', '#38BDF8', false)}${dots('save', '#34D399', true)}${xl}
+          </svg>
+          <div class="text-[10px] text-slate-500">儲蓄率只畫有填「當月花費」的月份；預存率是每月預存 ÷ 收入。</div>
+        </div>`;
+    }
     function selectHgYear(y) { hgYear = y; renderHogiah(); }
 
     function renderHogiah() {
@@ -1357,6 +1502,9 @@
           ${tile('儲蓄率（收入扣掉花費）', pctText(saveRate), saveRate !== null && saveRate < 0 ? 'text-rose-300' : 'text-emerald-300')}
           ${tile('預存率（預存 ÷ 收入）', pctText(allocRate), 'text-sky-300')}
         </div>
+        ${buildBalanceTrend(rows, hgYear)}
+        ${buildSpentTrend(rows, hgYear)}
+        ${buildTrend(rows, hgYear)}
         ${catHtml}
         <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs flex items-center justify-between">
           <span class="text-slate-400">年度最後一個月的各銀行餘額</span><span class="font-mono font-bold text-white">${fmt(endBal)}</span>
