@@ -352,6 +352,8 @@
         </ol>
       </details>
       <div id="set-msg" class="text-[11px] text-amber-300 leading-relaxed"></div>
+      <button type="button" onclick="showDiag()" class="w-full py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 text-xs">查看讀取到的資料（診斷用）</button>
+      <pre id="set-diag" class="hidden max-h-56 overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-2 text-[10px] leading-snug text-slate-300 whitespace-pre-wrap break-all"></pre>
       <div class="grid grid-cols-2 gap-2">
         <button type="button" onclick="saveSettings(false)" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold">儲存設定</button>
         <button type="button" onclick="saveSettings(true)" class="py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 text-xs font-bold">儲存並登入讀取</button>
@@ -415,7 +417,7 @@
       return Object.assign(
         { projects: [], plans: [], emergency: { target: 0, current: 0, monthly: 0 }, wishes: [], invest: [], sheetCache: null, useSample: false },
         s,
-        { settings: Object.assign({}, DEFAULT_SETTINGS, s.settings || {}, { clientId: (s.settings && s.settings.clientId) || DEFAULT_CLIENT_ID }) }
+        { settings: Object.assign({}, DEFAULT_SETTINGS, s.settings || {}, { clientId: (s.settings && s.settings.cidv === 2 && s.settings.clientId) || DEFAULT_CLIENT_ID, cidv: 2 }) }
       );
     }
     let S = loadState();
@@ -633,21 +635,45 @@
         }
         dates = assignYears(md, base);
       }
-      const cols = colIdx.map((ci, k) => ({
-        ci, date: dates[k], ym: `${dates[k].getFullYear()}-${pad2(dates[k].getMonth() + 1)}`,
-        label: `${dates[k].getMonth() + 1}/${dates[k].getDate()}`
-      }));
+      // 使用月份：表頭上方那一列（例如「12月」）；沒有的話就當作領薪月份的下一個月
+      const above = hr > 0 ? (vals[hr - 1] || []) : [];
+      const cols = colIdx.map((ci, k) => {
+        const d = dates[k];
+        const mm = String(above[ci] ?? '').match(/(\d{1,2})\s*月/);
+        let um = mm ? Number(mm[1]) : (d.getMonth() + 2 > 12 ? 1 : d.getMonth() + 2);
+        if (um < 1 || um > 12) um = d.getMonth() + 2 > 12 ? 1 : d.getMonth() + 2;
+        const uy = um < d.getMonth() + 1 ? d.getFullYear() + 1 : d.getFullYear();
+        return { ci, date: d, ym: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`, label: `${d.getMonth() + 1}/${d.getDate()}`, um, uy };
+      });
 
       const rows = [];
       let section = null, lastBank = '';
       const txt = (v) => (v === null || v === undefined ? '' : String(v).replace(/\s+/g, ' ').trim());
+      // 區塊名稱（A 欄）：可能含換行／空白，也可能「一個字一列」直排，所以先整理成 secAt[列] = 區塊
+      const compact = (v) => (v === null || v === undefined ? '' : String(v).replace(/\s+/g, ''));
+      const KW = [['小確幸收入', 'extra'], ['獎金分配', 'bonus'], ['累計剩餘總額', 'balance'], ['累計剩餘', 'balance'], ['當月花費', 'spent'], ['支出預存項目', 'budget'], ['預存項目', 'budget'], ['收入', 'income']];
+      const secAt = {};
+      let buf = '', startRow = -1;
+      for (let r = hr + 1; r < vals.length; r++) {
+        const a = compact((vals[r] || [])[0]);
+        if (!a) { buf = ''; continue; }
+        if (a.length === 1) {
+          if (!buf) startRow = r;
+          buf += a;
+          const hit = KW.find(([k]) => buf.endsWith(k));
+          if (hit) { secAt[startRow] = hit[1]; buf = ''; }
+        } else {
+          buf = '';
+          const s = detectSection(a);
+          if (s) secAt[r] = s;
+        }
+      }
       for (let r = hr + 1; r < vals.length; r++) {
         const row = vals[r] || [];
         let dateCnt = 0;
         for (let i = dataStart; i < row.length; i++) if (isDateLike(row[i]) && typeof row[i] === 'string') dateCnt++;
         if (dateCnt >= 3) continue;
-        const a = txt(row[0]);
-        if (a) { const s = detectSection(a); if (s) section = s; }
+        if (secAt[r]) section = secAt[r];
         const b = txt(row[1]);
         let item = '';
         for (let i = 2; i < dataStart; i++) if (txt(row[i])) item = txt(row[i]);
@@ -782,11 +808,23 @@
         $('set-msg').textContent = '用戶端 ID 看起來不完整：完整格式是「數字-英數字.apps.googleusercontent.com」。請回 Google Cloud 按用戶端旁邊的「複製」圖示，不要手打或只複製畫面上被「...」截斷的那一段。';
         return;
       }
+      S.settings.cidv = 2;
       save();
       rebuildModel();
       renderAll();
       toast('設定已儲存');
       if (connect) connectSheet(); else closeSettings();
+    }
+    function showDiag() {
+      const el = $('set-diag');
+      el.classList.remove('hidden');
+      if (S.useSample || !S.sheetCache) { el.textContent = '目前是示範資料，請先按「讀取試算表」。'; return; }
+      const v = S.sheetCache.values;
+      const cnt = {};
+      model.rows.forEach((r) => { cnt[r.section] = (cnt[r.section] || 0) + 1; });
+      const lines = [`分頁「${S.settings.tab}」共 ${v.length} 列`, `月份欄 ${model.cols.length} 個；資料列 ${model.rows.length} 列`, '各區塊列數：' + JSON.stringify(cnt), '--- 前 45 列（只列 A~F 欄）---'];
+      v.slice(0, 45).forEach((row, i) => lines.push((i + 1) + ': ' + JSON.stringify((row || []).slice(0, 6))));
+      el.textContent = lines.join('\n');
     }
     function useSample() {
       S.useSample = true; save(); rebuildModel(); renderAll(); closeSettings(); toast('已切換為示範資料');
@@ -926,7 +964,7 @@
       if (selCi === null || !model.cols.find((c) => c.ci === selCi)) selCi = curColIdx();
       const curCi = curColIdx();
       sel.innerHTML = model.cols.map((c) =>
-        `<option value="${c.ci}" ${c.ci === selCi ? 'selected' : ''}>${c.date.getFullYear()} 年 ${c.date.getMonth() + 1} 月（${c.date.getMonth() + 1}/${payday(c.date.getFullYear(), c.date.getMonth() + 1)} 發薪）${c.ci === curCi ? ' · 本月' : ''}</option>`).join('');
+        `<option value="${c.ci}" ${c.ci === selCi ? 'selected' : ''}>${c.uy} 年 ${c.um} 月（${c.date.getMonth() + 1}/${payday(c.date.getFullYear(), c.date.getMonth() + 1)} 領薪）${c.ci === curCi ? ' · 目前' : ''}</option>`).join('');
       const col = model.cols.find((c) => c.ci === selCi);
       const d = monthData(selCi);
 
@@ -989,7 +1027,7 @@
       return { holiday: dow === 0 || dow === 6, desc: '' };
     }
     function renderCalendar(col) {
-      const y = col.date.getFullYear(), m = col.date.getMonth() + 1, pay = payday(y, m);
+      const y = col.uy, m = col.um, pay = payday(y, m);
       loadHolidays(y);
       const days = new Date(y, m, 0).getDate();
       const first = new Date(y, m - 1, 1).getDay();
@@ -1310,7 +1348,7 @@
     // 每月花費走勢（長條＝當月花費，虛線＝當月預存，純 SVG）
     function buildSpentTrend(rows, year) {
       if (!rows.some((r) => r.hasSpent)) return '';
-      const pts = rows.map((r) => ({ m: r.c.date.getMonth() + 1, spent: r.hasSpent ? r.spent : null, budget: r.budget }));
+      const pts = rows.map((r) => ({ m: r.c.um, spent: r.hasSpent ? r.spent : null, budget: r.budget }));
       const vals = pts.flatMap((p) => [p.spent || 0, p.budget || 0]);
       const maxV = Math.max(...vals, 1);
       const raw = maxV / 4;
@@ -1355,7 +1393,7 @@
 
     // 每月餘額走勢（各銀行餘額合計，純 SVG）
     function buildBalanceTrend(rows, year) {
-      const pts = rows.filter((r) => r.balance !== 0 || r.balance === 0).map((r) => ({ m: r.c.date.getMonth() + 1, v: r.balance }));
+      const pts = rows.filter((r) => r.balance !== 0 || r.balance === 0).map((r) => ({ m: r.c.um, v: r.balance }));
       if (!pts.length) return '';
       const maxV = Math.max(...pts.map((p) => p.v));
       const minV = Math.min(0, ...pts.map((p) => p.v));
@@ -1401,7 +1439,7 @@
       const pts = rows.map((r) => {
         const base = r.income + r.extra;
         return {
-          m: r.c.date.getMonth() + 1,
+          m: r.c.um,
           save: r.hasSpent && base > 0 ? ((base - r.spent) / base) * 100 : null,
           alloc: r.income > 0 ? (r.budget / r.income) * 100 : null
         };
@@ -1456,14 +1494,14 @@
     function renderHogiah() {
       renderEmergency();
       renderPlans();
-      const years = [...new Set(model.cols.map((c) => c.date.getFullYear()))].sort();
+      const years = [...new Set(model.cols.map((c) => c.uy))].sort();
       if (!years.length) { $('hg-years').innerHTML = ''; $('hg-overview').innerHTML = sectionEmpty; return; }
       const thisYear = new Date().getFullYear();
       if (hgYear === null || !years.includes(hgYear)) hgYear = years.includes(thisYear) ? thisYear : years[years.length - 1];
       $('hg-years').innerHTML = years.map((y) =>
         `<button type="button" onclick="selectHgYear(${y})" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${y === hgYear ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-800 text-slate-400'}">${y} 年</button>`).join('');
 
-      const cols = model.cols.filter((c) => c.date.getFullYear() === hgYear);
+      const cols = model.cols.filter((c) => c.uy === hgYear);
       const rows = cols.map((c) => {
         const d = monthData(c.ci);
         return { c, income: d.income.reduce((s, i) => s + i.v, 0), budget: sumTotals(d.budget), spent: sumTotals(d.spent), extra: sumTotals(d.extra), balance: sumTotals(d.balance), hasSpent: d.spent.length > 0 };
@@ -1546,8 +1584,8 @@
         <div class="rounded-xl bg-slate-900/60 border border-slate-800 overflow-hidden">
           <div class="grid grid-cols-5 gap-1 px-3 py-2 text-[10px] text-slate-400 border-b border-slate-800"><span>月份</span><span class="text-right">收入</span><span class="text-right">預存</span><span class="text-right">花費</span><span class="text-right">餘額</span></div>
           ${rows.map((r) => `
-            <div class="grid grid-cols-5 gap-1 px-3 py-1.5 text-[11px] font-mono ${colYM(r.c) === nowYm ? 'bg-sky-500/10' : ''}">
-              <span class="text-slate-200 font-sans">${r.c.date.getMonth() + 1} 月</span>
+            <div class="grid grid-cols-5 gap-1 px-3 py-1.5 text-[11px] font-mono ${(r.c.uy * 12 + r.c.um - 1) === nowYm ? 'bg-sky-500/10' : ''}">
+              <span class="text-slate-200 font-sans">${r.c.um} 月</span>
               <span class="text-right text-emerald-300">${fmt(r.income)}</span>
               <span class="text-right text-sky-300">${fmt(r.budget)}</span>
               <span class="text-right text-amber-300">${r.hasSpent ? fmt(r.spent) : '—'}</span>
@@ -1672,7 +1710,7 @@
           can = bal >= need;
           if (!can) {
             const hit = model.cols.find((c) => c.ci >= curCi && (balanceAt(w.source, c.ci) || 0) >= need);
-            eta = hit ? `依試算表預估 ${hit.date.getFullYear()} 年 ${hit.date.getMonth() + 1} 月可以買` : '依目前試算表的月份，還看不到何時存得夠';
+            eta = hit ? `依試算表預估 ${hit.uy} 年 ${hit.um} 月可以買` : '依目前試算表的月份，還看不到何時存得夠';
           }
         }
         const pct = bal !== null && need > 0 ? Math.min(100, Math.round((bal / need) * 100)) : 0;
