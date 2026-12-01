@@ -406,7 +406,8 @@
     // ==================== 基本工具與狀態 ====================
     const LS_KEY = 'uchinn_state_v1';
     const DEFAULT_SHEET_ID = '15o-cUUwagtu-YXsQVcHxgTRoT4doymgL2NErNXNwxeI';
-    const DEFAULT_SETTINGS = { clientId: '', sheetId: DEFAULT_SHEET_ID, tab: '分配預算直式', baseYear: 0 };
+    const DEFAULT_CLIENT_ID = '809295716292-rrp6kp3ldl06rbbelc2666dgipi3o8rl.apps.googleusercontent.com';
+    const DEFAULT_SETTINGS = { clientId: DEFAULT_CLIENT_ID, sheetId: DEFAULT_SHEET_ID, tab: '分配預算直式', baseYear: 0 };
 
     function loadState() {
       let s = {};
@@ -414,7 +415,7 @@
       return Object.assign(
         { projects: [], plans: [], emergency: { target: 0, current: 0, monthly: 0 }, wishes: [], invest: [], sheetCache: null, useSample: false },
         s,
-        { settings: Object.assign({}, DEFAULT_SETTINGS, s.settings || {}) }
+        { settings: Object.assign({}, DEFAULT_SETTINGS, s.settings || {}, { clientId: (s.settings && s.settings.clientId) || DEFAULT_CLIENT_ID }) }
       );
     }
     let S = loadState();
@@ -776,7 +777,11 @@
       S.settings.sheetId = sid || DEFAULT_SHEET_ID;
       S.settings.tab = $('set-tab').value.trim() || DEFAULT_SETTINGS.tab;
       S.settings.baseYear = Number($('set-year').value) || 0;
-      S.settings.clientId = $('set-client').value.trim();
+      S.settings.clientId = $('set-client').value.replace(/\s+/g, '');
+      if (S.settings.clientId && !/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(S.settings.clientId)) {
+        $('set-msg').textContent = '用戶端 ID 看起來不完整：完整格式是「數字-英數字.apps.googleusercontent.com」。請回 Google Cloud 按用戶端旁邊的「複製」圖示，不要手打或只複製畫面上被「...」截斷的那一段。';
+        return;
+      }
       save();
       rebuildModel();
       renderAll();
