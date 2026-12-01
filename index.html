@@ -867,7 +867,18 @@
       const remRow = secRows('budget').find((r) => r.item === '剩餘' && r.vals[ci] !== undefined);
       const bonus = secRows('bonus').filter((r) => r.vals[ci] !== undefined && r.vals[ci] !== 0).map((r) => ({ bank: r.bank, item: r.item, v: r.vals[ci] }));
       const bonusAll = secRows('bonus').filter((r) => r.vals[ci] !== undefined).map((r) => ({ bank: r.bank, item: r.item, v: r.vals[ci] }));
-      const spent = groupByBank(secRows('spent'), ci);
+      let spent = groupByBank(secRows('spent'), ci);
+      // 現金領出就當作全部花掉：把「現金」的預存金額算進花費（已過發薪日的月份，或該月本來就有花費紀錄）
+      const col = model.cols.find((c) => c.ci === ci);
+      const cash = budget.find((g) => /現金/.test(g.bank));
+      if (cash && col) {
+        const y = col.date.getFullYear(), m = col.date.getMonth() + 1;
+        const due = new Date(y, m - 1, payday(y, m)) <= new Date();
+        if (due || spent.length) {
+          spent = spent.filter((g) => !/現金/.test(g.bank));
+          spent.unshift({ bank: cash.bank, items: cash.items.map((i) => ({ item: i.item, v: i.v })), total: cash.total, cash: true });
+        }
+      }
       const extra = groupByBank(secRows('extra'), ci);
       const balance = groupByBank(secRows('balance'), ci);
       return { income, budget, remainder: remRow ? remRow.vals[ci] : null, bonus, bonusAll, spent, extra, balance };
@@ -880,7 +891,7 @@
       return groups.map((g) => `
         <details ${opts.open === false ? '' : 'open'} class="rounded-xl bg-slate-900/70 border border-slate-800">
           <summary class="flex items-center justify-between px-3 py-2.5">
-            <span class="flex items-center gap-2"><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-500 chev"></i><span class="text-sm font-bold text-white">${esc(g.bank)}</span></span>
+            <span class="flex items-center gap-2"><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-500 chev"></i><span class="text-sm font-bold text-white">${esc(g.bank)}</span>${g.cash ? '<span class="text-[10px] text-slate-500">（領出視為全部花掉）</span>' : ''}</span>
             <span class="font-mono font-bold ${opts.color || 'text-sky-300'} text-sm">${fmt(g.total)}</span>
           </summary>
           <div class="px-3 pb-2.5 space-y-1">
@@ -948,7 +959,7 @@
         card('各項分配（預存到各銀行）', 'landmark', 'text-sky-300',
           bankBlocks(d.budget, { extra: (bank, i) => { const s = spentMap[bank + '|' + i.item]; return s !== undefined ? ` <span class="text-[10px] text-slate-500">（花費 ${fmt(s)}）</span>` : ''; } }) +
           (d.remainder !== null ? `<div class="flex justify-between text-xs pt-1"><span class="text-slate-400">剩餘</span><span class="font-mono font-bold text-slate-100">${fmt(d.remainder)}</span></div>` : '')) +
-        card('各項花費', 'receipt', 'text-amber-300',
+        card('各項花費（含現金領出）', 'receipt', 'text-amber-300',
           bankBlocks(d.spent, { color: 'text-amber-300', extra: (bank, i) => { const b = budgetMap[bank + '|' + i.item]; if (b === undefined) return ''; const diff = b - i.v; return ` <span class="text-[10px] ${diff >= 0 ? 'text-emerald-400' : 'text-rose-300'}">（預存 ${fmt(b)}，${diff >= 0 ? '結餘' : '超支'} ${fmt(Math.abs(diff))}）</span>`; } })) +
         card('額外收入（小確幸）', 'sparkles', 'text-cyan-300', bankBlocks(d.extra, { color: 'text-cyan-300' })) +
         card('各項餘額與各銀行餘額', 'piggy-bank', 'text-white', bankBlocks(d.balance, { color: 'text-white' }));
@@ -1538,7 +1549,7 @@
               <span class="text-right text-white">${fmt(r.balance)}</span>
             </div>`).join('')}
         </div>
-        <div class="text-[10px] text-slate-500">資料來自 U-chinn 試算表；「花費」只有填了當月花費的月份才有數字，儲蓄率也只計算這些月份：（收入＋小確幸收入 − 花費）÷（收入＋小確幸收入）。</div>`;
+        <div class="text-[10px] text-slate-500">資料來自 U-chinn 試算表；「花費」含現金領出（領出視為全部花掉，已過發薪日的月份才計入），以及有填當月花費的月份，儲蓄率也只計算這些月份：（收入＋小確幸收入 − 花費）÷（收入＋小確幸收入）。</div>`;
       lucide.createIcons();
     }
 
