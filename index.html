@@ -894,8 +894,8 @@
       const n = ks[ks.indexOf(selKey) + dir];
       if (n !== undefined) { selKey = n; monthPicked = true; renderUchinn(); }
     }
-    // 「目前」與「本月」都是指今天所在的月份（所有分頁一致）；那個月沒有資料的話，畫面會自動挑最接近的月份
-    const currentKeyFor = (tab) => nowKey();
+    // 「目前」與「本月」：UMe 看今天所在的月份；總覽、Chumi、Weeki 照發薪日（發薪日後看下個月的欄位）
+    const currentKeyFor = (tab) => (tab === 'ume' ? nowKey() : defaultKey());
     function goCurrentMonth() { selKey = currentKeyFor(uTab); monthPicked = false; renderUchinn(); }
     function setUTab(t) {
       uTab = t;
