@@ -30,13 +30,18 @@
   </script>
 
   <style>
-    html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
+    html, body { max-width: 100%; overscroll-behavior-x: none; }
+    body { overflow-x: clip; }
+    body.embed nav.fixed { display: none; }
+    body.embed { padding-bottom: 1rem !important; }
+    nav.fixed { -webkit-transform: translateZ(0); transform: translateZ(0); }
+    #settings-modal > .glass-card, #ume-modal > .glass-card { max-height: 88vh !important; max-height: 88dvh !important; }
     main, header > div { min-width: 0; }
     main > section { max-width: 100%; }
     body {
       background-color: #070B14; color: #F1F5F9;
       font-family: "Microsoft JhengHei", "微軟正黑體", "Noto Sans TC", sans-serif;
-      -webkit-tap-highlight-color: transparent; overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #070B14; }
@@ -48,7 +53,9 @@
       backdrop-filter: blur(12px);
     }
     input, select, textarea { box-sizing: border-box; max-width: 100%; }
-    input[type="date"] { display: block; width: 100%; min-width: 0; min-height: 42px; -webkit-appearance: none; appearance: none; }
+    input[type="date"], input[type="month"] { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 42px; -webkit-appearance: none; appearance: none; text-align: left; overflow: hidden; }
+    input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-date-and-time-value { text-align: left; min-width: 0; }
+    input[type="month"]::-webkit-calendar-picker-indicator { filter: invert(1) brightness(0.8); cursor: pointer; }
     input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1) brightness(0.8); cursor: pointer; }
     details > summary { list-style: none; cursor: pointer; }
     details > summary::-webkit-details-marker { display: none; }
@@ -111,6 +118,8 @@
 
     <!-- ===================== U-chinn ===================== -->
     <section id="view-uchinn" class="space-y-4">
+      <div id="u-tabs" class="flex gap-2 overflow-x-auto pb-1" style="scrollbar-width:none"></div>
+      <div id="u-tools" class="flex flex-wrap gap-2"></div>
       <div class="glass-card rounded-2xl p-4 border border-sky-500/25 space-y-3">
         <div class="flex items-center gap-2">
           <button type="button" onclick="shiftMonth(-1)" class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
@@ -125,52 +134,6 @@
       <div id="u-sections" class="space-y-4"></div>
     </section>
 
-    <!-- ===================== Ho-giah ===================== -->
-    <section id="view-project" class="hidden space-y-4">
-      <div class="glass-card rounded-2xl p-5 space-y-4 border border-sky-500/25">
-        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-500/35 flex items-center justify-center text-sky-400"><i data-lucide="clipboard-list" class="w-6 h-6"></i></div>
-          <div>
-            <h2 class="text-lg font-bold text-white">Project 還款專案</h2>
-            <p class="text-xs text-slate-400">設定目標金額，記錄每次還款，自動計算進度</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400">目標金額合計</div><div id="hg-kpi-target" class="text-lg font-mono font-bold text-amber-400 mt-1">$0</div></div>
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400">已還款金額</div><div id="hg-kpi-paid" class="text-lg font-mono font-bold text-sky-400 mt-1">$0</div></div>
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400">尚餘金額</div><div id="hg-kpi-left" class="text-lg font-mono font-bold text-emerald-400 mt-1">$0</div></div>
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400">整體還款進度</div><div id="hg-kpi-pct" class="text-lg font-mono font-bold text-white mt-1">0%</div></div>
-        </div>
-      </div>
-
-      <!-- 新增專案 -->
-      <div class="glass-card rounded-2xl p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 id="hg-form-title" class="text-base font-bold text-white">新增還款專案</h3>
-          <button type="button" id="hg-cancel-btn" onclick="cancelEditProject()" class="hidden text-xs px-3 py-1 rounded-lg bg-slate-800 text-slate-300">取消編輯</button>
-        </div>
-        <form id="hg-form" onsubmit="submitProject(event)" class="space-y-3">
-          <input type="hidden" id="hg-edit-id" value="" />
-          <div class="grid grid-cols-2 gap-3">
-            <label class="block text-xs text-slate-300 col-span-2">專案名稱 <span class="text-rose-400">*</span><input type="text" id="hg-name" maxlength="30" placeholder="例如：信貸、學貸、車貸" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" /></label>
-            <label class="block text-xs text-slate-300">目標金額 <span class="text-rose-400">*</span><input type="number" inputmode="decimal" id="hg-target" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
-            <label class="block text-xs text-slate-300">已還款金額<input type="number" inputmode="decimal" id="hg-saved" placeholder="預設 0" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
-            <label class="block text-xs text-slate-300 col-span-2">預計完成日期（選填）<input type="date" id="hg-deadline" class="mt-1 bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
-          </div>
-          <button type="submit" id="hg-submit-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/25">新增專案</button>
-        </form>
-      </div>
-
-      <div class="space-y-3">
-        <div class="flex items-center justify-between px-1">
-          <h3 class="text-sm font-bold text-white">專案清單與還款進度</h3>
-          <button type="button" onclick="openDone()" id="hg-done-btn" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold">✅ 已完成 (0)</button>
-        </div>
-        <div class="text-[11px] text-slate-400 px-1">← 往左滑可標記完成；點框內可查看 / 新增 / 修改還款紀錄</div>
-        <div id="hg-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-      </div>
-    </section>
-
     <!-- ===================== Ho-giah 財務計畫 ===================== -->
     <section id="view-hogiah" class="hidden space-y-4">
       <div class="glass-card rounded-2xl p-5 space-y-4 border border-sky-500/25">
@@ -181,6 +144,7 @@
             <p class="text-xs text-slate-400">每月每年總覽、緊急預備金與各種存錢計畫</p>
           </div>
         </div>
+        <div id="hg-modes" class="flex gap-2"></div>
         <div id="hg-years" class="flex flex-wrap gap-2"></div>
         <div id="hg-overview" class="space-y-3"></div>
       </div>
@@ -220,6 +184,7 @@
     <!-- ===================== hay-gwan 願望清單 ===================== -->
     <section id="view-wish" class="hidden space-y-4">
       <div class="glass-card rounded-2xl p-5 space-y-3 border border-sky-500/25">
+        <button type="button" onclick="switchTab('uchinn')" class="text-xs text-sky-300 font-bold">← 回 U-chinn</button>
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
           <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-300"><i data-lucide="gift" class="w-6 h-6"></i></div>
           <div>
@@ -248,70 +213,18 @@
       <div id="wish-done" class="space-y-2"></div>
     </section>
 
-    <!-- ===================== Tau-tsu 投資 ===================== -->
-    <section id="view-invest" class="hidden space-y-4">
-      <div class="glass-card rounded-2xl p-5 space-y-4 border border-sky-500/25">
-        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-300"><i data-lucide="trending-up" class="w-6 h-6"></i></div>
-          <div>
-            <h2 class="text-lg font-bold text-white">Tau-tsu 投資</h2>
-            <p class="text-xs text-slate-400">基金、股票的投入成本與目前市值（手動更新）</p>
-          </div>
-        </div>
-        <div id="inv-kpi" class="grid grid-cols-2 gap-2.5"></div>
-        <div id="inv-alloc"></div>
-      </div>
-
-      <div class="glass-card rounded-2xl p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 id="inv-form-title" class="text-base font-bold text-white">新增投資項目</h3>
-          <button type="button" id="inv-cancel-btn" onclick="cancelEditInvest()" class="hidden text-xs px-3 py-1 rounded-lg bg-slate-800 text-slate-300">取消編輯</button>
-        </div>
-        <form onsubmit="submitInvest(event)" class="space-y-3">
-          <input type="hidden" id="inv-edit-id" value="" />
-          <div class="grid grid-cols-2 gap-3">
-            <label class="block text-xs text-slate-300">類型
-              <select id="inv-type" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400">
-                <option value="基金">基金</option><option value="股票">股票</option><option value="其他">其他</option>
-              </select>
-            </label>
-            <label class="block text-xs text-slate-300">名稱 / 代號 <span class="text-rose-400">*</span><input type="text" id="inv-name" maxlength="30" placeholder="例如：0050、台積電" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" /></label>
-            <label class="block text-xs text-slate-300">累計投入成本 <span class="text-rose-400">*</span><input type="number" inputmode="decimal" id="inv-cost" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
-            <label class="block text-xs text-slate-300">目前市值<input type="number" inputmode="decimal" id="inv-value" placeholder="不填就等於成本" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
-          </div>
-          <button type="submit" id="inv-submit-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 font-bold text-sm">新增投資項目</button>
-        </form>
-      </div>
-      <div id="inv-list" class="space-y-3"></div>
-    </section>
   </main>
 
   <!-- Bottom Dock -->
   <nav class="fixed bottom-0 inset-x-0 z-40 bg-[#070B14]/92 backdrop-blur-xl border-t border-slate-800/90 pb-[env(safe-area-inset-bottom)]">
-    <div class="max-w-xl mx-auto px-2 py-1.5 grid grid-cols-6 gap-0.5">
+    <div class="max-w-xl mx-auto px-2 py-1.5 grid grid-cols-2 gap-0.5">
       <button type="button" onclick="switchTab('uchinn')" id="nav-uchinn" class="app-dock-item flex flex-col items-center justify-center py-1 rounded-2xl focus:outline-none">
         <span class="dock-icon-shell w-10 h-10 rounded-2xl bg-slate-900/90 border border-slate-700/90 flex items-center justify-center transition-all"><i data-lucide="calendar-days" class="w-5 h-5 text-sky-300"></i></span>
         <span class="dock-label text-[11px] font-medium mt-1 text-slate-400">U-chinn</span>
       </button>
       <button type="button" onclick="switchTab('hogiah')" id="nav-hogiah" class="app-dock-item flex flex-col items-center justify-center py-1 rounded-2xl focus:outline-none">
         <span class="dock-icon-shell w-10 h-10 rounded-2xl bg-slate-900/90 border border-slate-700/90 flex items-center justify-center transition-all"><i data-lucide="target" class="w-5 h-5 text-sky-300"></i></span>
-        <span class="dock-label text-[10px] font-medium mt-1 text-slate-400">Ho-giah</span>
-      </button>
-      <button type="button" onclick="switchTab('project')" id="nav-project" class="app-dock-item flex flex-col items-center justify-center py-1 rounded-2xl focus:outline-none">
-        <span class="dock-icon-shell w-10 h-10 rounded-2xl bg-slate-900/90 border border-slate-700/90 flex items-center justify-center transition-all"><i data-lucide="clipboard-list" class="w-5 h-5 text-sky-300"></i></span>
-        <span class="dock-label text-[10px] font-medium mt-1 text-slate-400">Project</span>
-      </button>
-      <a href="#" id="nav-sheet" target="_blank" rel="noopener" class="app-dock-item flex flex-col items-center justify-center py-1 rounded-2xl focus:outline-none">
-        <span class="dock-icon-shell w-10 h-10 rounded-2xl bg-slate-900/90 border border-slate-700/90 flex items-center justify-center transition-all"><i data-lucide="table-2" class="w-5 h-5 text-emerald-300"></i></span>
-        <span class="dock-label text-[11px] font-medium mt-1 text-slate-400">Sheet</span>
-      </a>
-      <button type="button" onclick="switchTab('wish')" id="nav-wish" class="app-dock-item flex flex-col items-center justify-center py-1 rounded-2xl focus:outline-none">
-        <span class="dock-icon-shell w-10 h-10 rounded-2xl bg-slate-900/90 border border-slate-700/90 flex items-center justify-center transition-all"><i data-lucide="gift" class="w-5 h-5 text-amber-300"></i></span>
-        <span class="dock-label text-[11px] font-medium mt-1 text-slate-400">hay-gwan</span>
-      </button>
-      <button type="button" onclick="switchTab('invest')" id="nav-invest" class="app-dock-item flex flex-col items-center justify-center py-1 rounded-2xl focus:outline-none">
-        <span class="dock-icon-shell w-10 h-10 rounded-2xl bg-slate-900/90 border border-slate-700/90 flex items-center justify-center transition-all"><i data-lucide="trending-up" class="w-5 h-5 text-sky-300"></i></span>
-        <span class="dock-label text-[11px] font-medium mt-1 text-slate-400">Tau-tsu</span>
+        <span class="dock-label text-[11px] font-medium mt-1 text-slate-400">Ho-giah</span>
       </button>
     </div>
   </nav>
@@ -327,6 +240,7 @@
         <button type="button" onclick="closeSettings()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
+      <div class="text-xs font-bold text-white pt-1">Chumi 的試算表</div>
       <label class="block text-xs text-slate-300">試算表網址或 ID
         <input type="text" id="set-sheet" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none" />
       </label>
@@ -334,7 +248,14 @@
         <input type="text" id="set-tab" list="tab-list" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none" />
         <datalist id="tab-list"></datalist>
       </label>
-      <label class="block text-xs text-slate-300">第一欄日期是哪一年？（0 = 自動判斷）
+      <div class="text-xs font-bold text-white pt-2 border-t border-slate-800">Weeki 的試算表（Weeki試算表）</div>
+      <label class="block text-xs text-slate-300">試算表網址或 ID（要先分享給你登入的 Google 帳號）
+        <input type="text" id="set-weeki" placeholder="https://docs.google.com/spreadsheets/d/…" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none" />
+      </label>
+      <label class="block text-xs text-slate-300">分頁名稱
+        <input type="text" id="set-weeki-tab" list="tab-list" placeholder="分配預算1.0" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none" />
+      </label>
+      <label class="block text-xs text-slate-300">第一欄日期是哪一年？（0 = 自動判斷，兩份試算表共用）
         <input type="number" id="set-year" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2.5 text-sm font-mono text-white focus:outline-none" />
       </label>
       <label class="block text-xs text-slate-300">Google OAuth 用戶端 ID
@@ -359,7 +280,7 @@
         <button type="button" onclick="saveSettings(true)" class="py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 text-xs font-bold">儲存並登入讀取</button>
       </div>
       <div class="pt-2 border-t border-slate-800 space-y-2">
-        <div class="text-[11px] text-slate-400">願望清單、投資、Ho-giah 專案只存在這支手機，建議偶爾備份：</div>
+        <div class="text-[11px] text-slate-400">願望清單、緊急預備金、各種存錢計畫、UMe 的手動紀錄只存在這支手機，建議偶爾備份：</div>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" onclick="exportData()" class="py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold">匯出備份</button>
           <label class="py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-bold text-center cursor-pointer">匯入備份<input type="file" accept=".json,application/json" class="hidden" onchange="importData(this)" /></label>
@@ -369,38 +290,34 @@
     </div>
   </div>
 
-  <!-- Ledger Modal (Ho-giah) -->
-  <div id="ledger-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="glass-card w-full max-w-md max-h-[88vh] rounded-3xl p-5 flex flex-col border border-sky-500/30">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0"><h3 id="ledger-title" class="text-base font-bold text-white break-words">明細</h3><p class="text-[11px] text-slate-400 mt-0.5">Project 還款專案</p></div>
-        <button type="button" onclick="closeLedger()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+  <!-- UMe 新增 / 修改紀錄 Modal -->
+  <div id="ume-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3">
+    <div class="glass-card w-full max-w-md max-h-[88vh] overflow-y-auto rounded-3xl p-5 space-y-3 border border-sky-500/30">
+      <div class="flex items-center justify-between">
+        <h3 id="ume-title" class="text-base font-bold text-white">新增紀錄</h3>
+        <button type="button" onclick="closeUme()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <div id="ledger-summary" class="mt-3"></div>
-      <div class="mt-3 p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-        <div class="text-xs font-bold text-slate-300">新增一筆還款（負數代表修正）</div>
-        <div class="grid grid-cols-2 gap-2">
-          <input type="date" id="ledger-add-date" class="min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-500" />
-          <input type="number" inputmode="decimal" id="ledger-add-amount" placeholder="金額" class="min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-sky-500" />
-        </div>
-        <div class="flex gap-2">
-          <input type="text" id="ledger-add-note" maxlength="30" placeholder="備註（選填）" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
-          <button type="button" onclick="ledgerAdd()" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-bold shrink-0">新增還款</button>
-        </div>
+      <input type="hidden" id="ume-id" />
+      <div>
+        <div class="text-xs text-slate-300 mb-1">類型</div>
+        <div id="ume-types" class="flex flex-wrap gap-2"></div>
+        <div id="ume-hint" class="text-[11px] text-slate-500 mt-1"></div>
       </div>
-      <div class="mt-3 text-xs font-bold text-slate-300">紀錄明細（新到舊）</div>
-      <div id="ledger-list" class="mt-2 space-y-2 overflow-y-auto overflow-x-hidden pr-1"></div>
-    </div>
-  </div>
-
-  <!-- Done Modal -->
-  <div id="done-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="glass-card w-full max-w-md max-h-[88vh] rounded-3xl p-5 flex flex-col border border-emerald-500/30">
-      <div class="flex items-start justify-between gap-2">
-        <div><h3 class="text-base font-bold text-white">✅ 已完成的專案</h3><p class="text-[11px] text-slate-400 mt-0.5">點一下看紀錄，也可以還原</p></div>
-        <button type="button" onclick="closeDone()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <label class="block text-xs text-slate-300">歸在哪個月
+        <input type="month" id="ume-month" class="mt-1 block w-full min-h-[42px] bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
+      <label id="ume-date-wrap" class="hidden block text-xs text-slate-300">日期（年／月／日）
+        <input type="date" id="ume-date" class="mt-1 block w-full min-h-[42px] bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
+      <label class="block text-xs text-slate-300">項目名稱 <span class="text-rose-400">*</span>
+        <input type="text" id="ume-item" list="ume-items" maxlength="30" placeholder="例如：共同基金、聚餐、日用品" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+        <datalist id="ume-items"></datalist></label>
+      <label class="block text-xs text-slate-300">金額 <span class="text-rose-400">*</span>
+        <input type="number" inputmode="decimal" id="ume-amount" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-base font-mono text-white focus:outline-none" /></label>
+      <label class="block text-xs text-slate-300">備註（選填）
+        <input type="text" id="ume-note" maxlength="40" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" /></label>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" id="ume-del" onclick="deleteUmeFromModal()" class="hidden px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-rose-300 text-sm font-bold">刪除</button>
+        <button type="button" onclick="saveUme()" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 font-bold text-sm">儲存</button>
       </div>
-      <div id="done-list" class="mt-3 space-y-2 overflow-y-auto overflow-x-hidden pr-1"></div>
     </div>
   </div>
 
@@ -409,13 +326,14 @@
     const LS_KEY = 'uchinn_state_v1';
     const DEFAULT_SHEET_ID = '15o-cUUwagtu-YXsQVcHxgTRoT4doymgL2NErNXNwxeI';
     const DEFAULT_CLIENT_ID = '809295716292-rrp6kp3ldl06rbbelc2666dgipi3o8rl.apps.googleusercontent.com';
-    const DEFAULT_SETTINGS = { clientId: DEFAULT_CLIENT_ID, sheetId: DEFAULT_SHEET_ID, tab: '分配預算直式', baseYear: 0 };
+    const DEFAULT_SETTINGS = { clientId: DEFAULT_CLIENT_ID, sheetId: DEFAULT_SHEET_ID, tab: '分配預算直式', baseYear: 0, weekiSheetId: '', weekiTab: '分配預算1.0' };
+    const EMBED = window.parent !== window;   // 放在 UMe 裡面時為 true（底部導覽改由 UMe 控制）
 
     function loadState() {
       let s = {};
       try { s = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch (e) { s = {}; }
       return Object.assign(
-        { projects: [], plans: [], emergency: { target: 0, current: 0, monthly: 0 }, wishes: [], invest: [], sheetCache: null, useSample: false },
+        { plans: [], emergency: { target: 0, current: 0, monthly: 0 }, wishes: [], sheetCache: null, sheetCacheW: null, useSample: false, ume: { records: [], carry: false } },
         s,
         { settings: Object.assign({}, DEFAULT_SETTINGS, s.settings || {}, { clientId: (s.settings && s.settings.cidv === 2 && s.settings.clientId) || DEFAULT_CLIENT_ID, cidv: 2 }) }
       );
@@ -440,7 +358,7 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => c.classList.add('opacity-0', '-translate-y-4'), 2600);
     }
-    function hardReload() { location.href = location.pathname + '?v=' + Date.now(); }
+    function hardReload() { if (EMBED) { parent.postMessage({ mn: 'reload' }, '*'); return; } location.href = location.pathname + '?v=' + Date.now(); }
     function setStatus(t) { $('data-status').textContent = t; }
 
     // ==================== 桌面圖示 / manifest（加入主畫面顯示 UChinn）====================
@@ -474,15 +392,11 @@
     let activeTab = 'uchinn';
     function switchTab(tab) {
       activeTab = tab;
-      ['uchinn', 'hogiah', 'project', 'wish', 'invest'].forEach((t) => {
-        $('view-' + t).classList.toggle('hidden', t !== tab);
-        $('nav-' + t).classList.toggle('is-active', t === tab);
-      });
+      ['uchinn', 'hogiah', 'wish'].forEach((t) => { $('view-' + t).classList.toggle('hidden', t !== tab); });
+      ['uchinn', 'hogiah'].forEach((t) => { const n = $('nav-' + t); if (n) n.classList.toggle('is-active', t === tab || (t === 'uchinn' && tab === 'wish')); });
       if (tab === 'uchinn') renderUchinn();
       if (tab === 'hogiah') renderHogiah();
-      if (tab === 'project') renderProject();
       if (tab === 'wish') renderWish();
-      if (tab === 'invest') renderInvest();
       window.scrollTo({ top: 0 });
       lucide.createIcons();
     }
@@ -695,25 +609,87 @@
       return { cols, rows };
     }
 
-    // ==================== 目前使用的資料模型 ====================
-    let model = { cols: [], rows: [] };
-    let sourceLabel = '';
+    // ==================== 目前使用的資料模型（Chumi / Weeki / UMe 各一份）====================
+    const MODES = [['chumi', 'Chumi'], ['weeki', 'Weeki'], ['ume', 'UMe']];
+    const modeLabel = (m) => (MODES.find((x) => x[0] === m) || [m, m])[1];
+    let models = { chumi: { cols: [], rows: [] }, weeki: { cols: [], rows: [] }, ume: { cols: [], rows: [] } };
+    let model = models.chumi;   // 目前正在畫的那份資料（用 withModel 暫時切換）
+    let labels = {};
+    function withModel(key, fn) {
+      const old = model;
+      model = models[key] || models.chumi;
+      try { return fn(); } finally { model = old; }
+    }
+    // 「使用月份」的唯一代號（年*12+月-1），三份資料靠它對齊同一個月
+    const keyOfCol = (c) => c.uy * 12 + c.um - 1;
+    const colOfKey = (m, key) => m.cols.find((c) => keyOfCol(c) === key) || null;
+    const keyToYm = (k) => `${Math.floor(k / 12)}-${pad2((k % 12) + 1)}`;
+    const ymToKey = (ym) => { const [y, m] = String(ym).split('-').map(Number); return y * 12 + m - 1; };
+    const nowKey = () => { const n = new Date(); return n.getFullYear() * 12 + n.getMonth(); };
+    function defaultKey() {
+      const ci = withModel('chumi', curColIdx);
+      const col = ci === null ? null : models.chumi.cols.find((c) => c.ci === ci);
+      return col ? keyOfCol(col) : nowKey();
+    }
+    const stamp = (t) => new Date(t).toLocaleString('zh-TW', { hour12: false });
+    function sheetUrl(which) {
+      const id = which === 'weeki' ? S.settings.weekiSheetId : S.settings.sheetId;
+      return id ? `https://docs.google.com/spreadsheets/d/${id}/edit` : '';
+    }
+
+    // UMe：手動輸入（共同基金、收入、花費），整理成跟試算表一樣的格式，Ho-giah 總覽才能共用
+    function buildUmeModel() {
+      const recs = (S.ume.records || []).filter((r) => /^\d{4}-\d{2}$/.test(r.ym));
+      const keys = recs.map((r) => ymToKey(r.ym));
+      const base = defaultKey();
+      const lo = Math.min(base, ...keys), hi = Math.max(base + 1, ...keys);
+      const cols = [];
+      for (let k = lo; k <= hi; k++) {
+        const y = Math.floor(k / 12), m = (k % 12) + 1;
+        cols.push({ ci: k, date: new Date(y, m - 1, 1), ym: keyToYm(k), label: `${m}月`, um: m, uy: y });
+      }
+      const rows = [], map = {}, tot = {};
+      const add = (section, bank, item, k, v) => {
+        const id = section + '|' + bank + '|' + item;
+        if (!map[id]) { map[id] = { section, bank, item, vals: {} }; rows.push(map[id]); }
+        map[id].vals[k] = (map[id].vals[k] || 0) + v;
+      };
+      recs.forEach((r) => {
+        const k = ymToKey(r.ym), a = Number(r.amount || 0);
+        tot[k] = tot[k] || { fund: 0, income: 0, spent: 0 };
+        if (r.type === 'spent') { tot[k].spent += a; add('spent', 'UMe', r.item, k, a); }
+        else if (r.type === 'fund') { tot[k].fund += a; add('income', '共同基金', r.item, k, a); }
+        else { tot[k].income += a; add('income', '收入', r.item, k, a); }
+      });
+      if (keys.length) {
+        let bal = 0;
+        for (let k = Math.min(...keys); k <= hi; k++) {
+          const t = tot[k] || { fund: 0, income: 0, spent: 0 };
+          bal = (S.ume.carry ? bal : 0) + t.fund + t.income - t.spent;
+          add('balance', 'UMe', '剩餘可用', k, bal);
+        }
+      }
+      return { cols, rows };
+    }
 
     function rebuildModel() {
-      let values = null;
-      if (S.useSample || !S.sheetCache) {
-        values = makeSampleValues();
-        sourceLabel = '示範資料（尚未連線）';
+      let values = null, label;
+      if (S.useSample || !S.sheetCache) { values = makeSampleValues(); label = '示範資料（尚未連線）'; }
+      else { values = S.sheetCache.values; label = 'Chumi 試算表（上次更新 ' + stamp(S.sheetCache.fetchedAt) + '）'; }
+      models.chumi = parseSheet(values, S.settings.baseYear);
+      labels.chumi = models.chumi.error || label;
+      if (S.sheetCacheW) {
+        models.weeki = parseSheet(S.sheetCacheW.values, S.settings.baseYear);
+        labels.weeki = models.weeki.error || 'Weeki 試算表（上次更新 ' + stamp(S.sheetCacheW.fetchedAt) + '）';
       } else {
-        values = S.sheetCache.values;
-        sourceLabel = '試算表資料（上次更新 ' + new Date(S.sheetCache.fetchedAt).toLocaleString('zh-TW', { hour12: false }) + '）';
+        models.weeki = { cols: [], rows: [], error: S.settings.weekiSheetId ? '還沒有讀取 Weeki 試算表，請按右上角「讀取試算表」' : '還沒有設定 Weeki 的試算表：請到右上角 ⚙️ 貼上試算表網址' };
+        labels.weeki = models.weeki.error;
       }
-      model = parseSheet(values, S.settings.baseYear);
-      if (model.error) sourceLabel = model.error;
-      setStatus(sourceLabel);
+      model = models.chumi;
+      models.ume = buildUmeModel();
+      labels.ume = 'UMe：手動輸入（共同基金、收入、花費）';
       const fn = $('btn-connect-text');
       if (fn) fn.textContent = (S.sheetCache && !S.useSample) ? '重新讀取' : '讀取試算表';
-      $('nav-sheet').href = `https://docs.google.com/spreadsheets/d/${S.settings.sheetId}/edit`;
     }
 
     // ==================== Google 登入與讀取試算表 ====================
@@ -760,29 +736,41 @@
       return res.json();
     }
 
+    // 讀一份試算表（Chumi 或 Weeki）
+    async function fetchOne(which) {
+      const id = which === 'chumi' ? S.settings.sheetId : S.settings.weekiSheetId;
+      const tab = which === 'chumi' ? S.settings.tab : S.settings.weekiTab;
+      if (!id) return false;
+      try {
+        const meta = await sheetsApi(`${id}?fields=sheets.properties.title`);
+        const tl = $('tab-list');
+        if (which === 'chumi') tl.innerHTML = '';
+        tl.insertAdjacentHTML('beforeend', (meta.sheets || []).map((s) => `<option value="${esc(s.properties.title)}"></option>`).join(''));
+      } catch (e) { /* 分頁清單失敗不影響主要讀取 */ }
+      const range = encodeURIComponent(`'${tab}'!A1:BZ150`);
+      const data = await sheetsApi(`${id}/values/${range}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`);
+      const cache = { fetchedAt: Date.now(), values: data.values || [] };
+      if (which === 'chumi') { S.sheetCache = cache; S.useSample = false; } else { S.sheetCacheW = cache; }
+      return true;
+    }
+
     async function fetchSheet() {
       setStatus('讀取試算表中…');
-      try {
-        const id = S.settings.sheetId;
-        try {
-          const meta = await sheetsApi(`${id}?fields=sheets.properties.title`);
-          $('tab-list').innerHTML = (meta.sheets || []).map((s) => `<option value="${esc(s.properties.title)}"></option>`).join('');
-        } catch (e) { /* 分頁清單失敗不影響主要讀取 */ }
-        const range = encodeURIComponent(`'${S.settings.tab}'!A1:BZ150`);
-        const data = await sheetsApi(`${id}/values/${range}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`);
-        S.sheetCache = { fetchedAt: Date.now(), values: data.values || [] };
-        S.useSample = false;
-        save();
-        rebuildModel();
-        renderAll();
+      const errs = [];
+      for (const w of ['chumi', 'weeki']) {
+        try { await fetchOne(w); } catch (err) { console.error(err); errs.push((w === 'chumi' ? 'Chumi' : 'Weeki') + '：' + String(err.message || err)); }
+      }
+      save();
+      rebuildModel();
+      renderAll();
+      if (errs.length) {
+        const m = errs.join('；');
+        setStatus('讀取失敗：' + m);
+        $('set-msg').textContent = '讀取失敗：' + m + '。常見原因：未啟用 Google Sheets API、你的帳號不在測試使用者、網站網址未加入「已授權的 JavaScript 來源」、分頁名稱打錯、這份試算表沒有分享給你的 Google 帳號。';
+        openSettings();
+      } else {
         toast('已讀取試算表');
         $('set-msg').textContent = '';
-      } catch (err) {
-        console.error(err);
-        const m = String(err.message || err);
-        setStatus('讀取失敗：' + m);
-        $('set-msg').textContent = '讀取失敗：' + m + '。常見原因：未啟用 Google Sheets API、你的帳號不在測試使用者、網站網址未加入「已授權的 JavaScript 來源」、分頁名稱打錯。';
-        openSettings();
       }
     }
 
@@ -790,18 +778,27 @@
     function openSettings() {
       $('set-sheet').value = S.settings.sheetId;
       $('set-tab').value = S.settings.tab;
+      $('set-weeki').value = S.settings.weekiSheetId || '';
+      $('set-weeki-tab').value = S.settings.weekiTab || '分配預算1.0';
       $('set-year').value = S.settings.baseYear || 0;
       $('set-client').value = S.settings.clientId;
       const m = $('settings-modal'); m.classList.remove('hidden'); m.classList.add('flex');
       lucide.createIcons();
     }
     function closeSettings() { const m = $('settings-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-    function saveSettings(connect) {
-      let sid = $('set-sheet').value.trim();
+    function parseSheetId(v, fallback) {
+      let sid = String(v || '').trim();
       const m = sid.match(/\/d\/([a-zA-Z0-9_-]+)/);
       if (m) sid = m[1];
-      S.settings.sheetId = sid || DEFAULT_SHEET_ID;
+      return sid || fallback;
+    }
+    function saveSettings(connect) {
+      S.settings.sheetId = parseSheetId($('set-sheet').value, DEFAULT_SHEET_ID);
       S.settings.tab = $('set-tab').value.trim() || DEFAULT_SETTINGS.tab;
+      const wid = parseSheetId($('set-weeki').value, '');
+      if (wid !== (S.settings.weekiSheetId || '')) S.sheetCacheW = null;
+      S.settings.weekiSheetId = wid;
+      S.settings.weekiTab = $('set-weeki-tab').value.trim() || '分配預算1.0';
       S.settings.baseYear = Number($('set-year').value) || 0;
       S.settings.clientId = $('set-client').value.replace(/\s+/g, '');
       if (S.settings.clientId && !/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(S.settings.clientId)) {
@@ -818,19 +815,21 @@
     function showDiag() {
       const el = $('set-diag');
       el.classList.remove('hidden');
-      if (S.useSample || !S.sheetCache) { el.textContent = '目前是示範資料，請先按「讀取試算表」。'; return; }
-      const v = S.sheetCache.values;
+      const which = uTab === 'weeki' ? 'weeki' : 'chumi';
+      const cache = which === 'weeki' ? S.sheetCacheW : S.sheetCache;
+      if (!cache || (which === 'chumi' && S.useSample)) { el.textContent = (which === 'weeki' ? 'Weeki' : 'Chumi') + ' 目前沒有讀到試算表資料，請先按「儲存並登入讀取」。'; return; }
+      const v = cache.values, m = models[which];
       const cnt = {};
-      model.rows.forEach((r) => { cnt[r.section] = (cnt[r.section] || 0) + 1; });
-      const lines = [`分頁「${S.settings.tab}」共 ${v.length} 列`, `月份欄 ${model.cols.length} 個；資料列 ${model.rows.length} 列`, '各區塊列數：' + JSON.stringify(cnt), '--- 前 45 列（只列 A~F 欄）---'];
+      m.rows.forEach((r) => { cnt[r.section] = (cnt[r.section] || 0) + 1; });
+      const lines = [`${which === 'weeki' ? 'Weeki' : 'Chumi'}：分頁「${which === 'weeki' ? S.settings.weekiTab : S.settings.tab}」共 ${v.length} 列`, `月份欄 ${m.cols.length} 個；資料列 ${m.rows.length} 列`, '各區塊列數：' + JSON.stringify(cnt), '--- 前 45 列（只列 A~F 欄）---'];
       v.slice(0, 45).forEach((row, i) => lines.push((i + 1) + ': ' + JSON.stringify((row || []).slice(0, 6))));
       el.textContent = lines.join('\n');
     }
     function useSample() {
-      S.useSample = true; save(); rebuildModel(); renderAll(); closeSettings(); toast('已切換為示範資料');
+      S.useSample = true; save(); rebuildModel(); renderAll(); closeSettings(); toast('Chumi 已切換為示範資料');
     }
     function exportData() {
-      const copy = Object.assign({}, S); delete copy.sheetCache; copy.settings = Object.assign({}, S.settings, { clientId: '' });
+      const copy = Object.assign({}, S); delete copy.sheetCache; delete copy.sheetCacheW; copy.settings = Object.assign({}, S.settings, { clientId: '' });
       const blob = new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `uchinn-backup-${todayStr()}.json`; a.click();
@@ -841,8 +840,8 @@
       r.onload = () => {
         try {
           const j = JSON.parse(String(r.result));
-          ['projects', 'plans', 'emergency', 'wishes', 'invest'].forEach((k) => { if (j[k] !== undefined) S[k] = j[k]; });
-          save(); renderAll(); toast('已匯入備份');
+          ['plans', 'emergency', 'wishes', 'ume'].forEach((k) => { if (j[k] !== undefined) S[k] = j[k]; });
+          save(); rebuildModel(); renderAll(); toast('已匯入備份');
         } catch (e) { toast('備份檔格式不正確'); }
       };
       r.readAsText(f);
@@ -850,7 +849,7 @@
     }
 
     // 點視窗外面（暗色區域）關閉：按下與放開都要在外面
-    const MODAL_CLOSERS = { 'settings-modal': () => closeSettings(), 'ledger-modal': () => closeLedger(), 'done-modal': () => closeDone() };
+    const MODAL_CLOSERS = { 'settings-modal': () => closeSettings(), 'ume-modal': () => closeUme() };
     let downTarget = null;
     document.addEventListener('pointerdown', (e) => { downTarget = e.target; });
     document.addEventListener('click', (e) => {
@@ -881,13 +880,23 @@
       return best ? best.ci : null;
     }
     let monthPicked = false;
-    function selectMonth(v) { selCi = Number(v); monthPicked = true; renderUchinn(); }
-    function shiftMonth(dir) {
-      const i = model.cols.findIndex((c) => c.ci === selCi);
-      const n = model.cols[i + dir];
-      if (n) { selCi = n.ci; monthPicked = true; renderUchinn(); }
+    let uTab = 'all';        // 總覽 / chumi / weeki / ume
+    let hgMode = 'chumi';    // Ho-giah 目前看誰的資料
+    let selKey = null;       // 目前選的「使用月份」
+    function monthKeys(tab) {
+      const set = new Set();
+      (tab === 'all' ? ['chumi', 'weeki', 'ume'] : [tab]).forEach((m) => models[m].cols.forEach((c) => set.add(keyOfCol(c))));
+      return [...set].sort((a, b) => a - b);
     }
-    function goCurrentMonth() { selCi = curColIdx(); monthPicked = false; renderUchinn(); }
+    function selectMonth(v) { selKey = Number(v); monthPicked = true; renderUchinn(); }
+    function shiftMonth(dir) {
+      const ks = monthKeys(uTab);
+      const n = ks[ks.indexOf(selKey) + dir];
+      if (n !== undefined) { selKey = n; monthPicked = true; renderUchinn(); }
+    }
+    function goCurrentMonth() { selKey = defaultKey(); monthPicked = false; renderUchinn(); }
+    function setUTab(t) { uTab = t; renderUchinn(); }
+    function setHgMode(m) { hgMode = m; hgYear = null; renderHogiah(); }
 
     function secRows(name) { return model.rows.filter((r) => r.section === name); }
     function groupByBank(rows, ci) {
@@ -952,21 +961,89 @@
         ${body}
       </div>`;
 
+    const kpiTile = (label, val, color, extra) => `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400">${label}</div><div class="text-base font-mono font-bold ${color} mt-1">${typeof val === 'number' ? fmt(val) : val}</div>${extra || ''}</div>`;
+
+    function renderUTabs() {
+      const tabs = [['all', '總覽'], ...MODES];
+      $('u-tabs').innerHTML = tabs.map(([k, l]) =>
+        `<button type="button" onclick="setUTab('${k}')" class="px-4 py-2 rounded-xl text-sm font-bold border shrink-0 ${uTab === k ? 'bg-sky-500/20 border-sky-400 text-sky-100' : 'bg-slate-900 border-slate-800 text-slate-400'}">${l}</button>`).join('');
+      const sheetBtn = (which, label) => {
+        const url = sheetUrl(which);
+        const cls = 'px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1.5';
+        return url
+          ? `<a href="${url}" target="_blank" rel="noopener" class="${cls}"><i data-lucide="table-2" class="w-3.5 h-3.5"></i>${label} 試算表</a>`
+          : `<button type="button" onclick="toast('請先到右上角 ⚙️ 設定，貼上 ${label} 的試算表網址')" class="${cls} opacity-60"><i data-lucide="table-2" class="w-3.5 h-3.5"></i>${label} 試算表</button>`;
+      };
+      $('u-tools').innerHTML = sheetBtn('chumi', 'Chumi') + sheetBtn('weeki', 'Weeki') +
+        `<button type="button" onclick="switchTab('wish')" class="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5"><i data-lucide="gift" class="w-3.5 h-3.5"></i>願望清單</button>`;
+    }
+
     function renderUchinn() {
-      const sel = $('month-select');
-      if (!model.cols.length) {
-        sel.innerHTML = '<option>沒有資料</option>';
+      if (selKey === null) selKey = defaultKey();
+      renderUTabs();
+      setStatus(uTab === 'all' ? 'Chumi、Weeki 讀試算表；UMe 手動輸入' : (labels[uTab] || ''));
+      const ks = monthKeys(uTab);
+      if (ks.length && !ks.includes(selKey)) selKey = ks.reduce((b, k) => (Math.abs(k - selKey) < Math.abs(b - selKey) ? k : b), ks[0]);
+      const cur = defaultKey();
+      $('month-select').innerHTML = ks.length
+        ? ks.map((k) => `<option value="${k}" ${k === selKey ? 'selected' : ''}>${Math.floor(k / 12)} 年 ${(k % 12) + 1} 月${k === cur ? ' · 目前' : ''}</option>`).join('')
+        : '<option>沒有資料</option>';
+      if (uTab === 'all') renderOverview(); else withModel(uTab, () => renderPerson(uTab));
+      const cc = $('calendar-card');
+      cc.classList.toggle('hidden', !cc.innerHTML.trim());
+      lucide.createIcons();
+    }
+
+    // ----- 總覽：三個人同一個月份放在一起 -----
+    function personSummary(m) {
+      return withModel(m, () => {
+        const col = colOfKey(model, selKey);
+        if (!col) return null;
+        const d = monthData(col.ci);
+        const income = d.income.reduce((s, i) => s + i.v, 0), budget = sumTotals(d.budget), spent = sumTotals(d.spent), extra = sumTotals(d.extra), bal = sumTotals(d.balance);
+        return { income, budget, spent, extra, bal, remainder: d.remainder !== null ? d.remainder : income - budget };
+      });
+    }
+    function renderOverview() {
+      const sums = MODES.map(([m, l]) => [m, l, personSummary(m)]);
+      const ok = sums.filter((x) => x[2]);
+      const T = (k) => ok.reduce((s, x) => s + x[2][k], 0);
+      $('kpi-grid').innerHTML =
+        kpiTile('三人收入合計', T('income'), 'text-emerald-300') +
+        kpiTile('三人花費合計', T('spent'), 'text-amber-300') +
+        kpiTile('小確幸收入合計', T('extra'), 'text-cyan-300') +
+        kpiTile('三人餘額合計', T('bal'), 'text-white');
+      $('calendar-card').innerHTML = '';
+      $('u-sections').innerHTML = sums.map(([m, l, s]) => {
+        if (!s) return `<div onclick="setUTab('${m}')" class="glass-card rounded-2xl p-4 cursor-pointer"><div class="text-sm font-bold text-white">${l}</div><div class="text-xs text-slate-500 mt-1">${esc(models[m].cols.length ? '這個月沒有資料' : (models[m].error || '還沒有資料'))}</div></div>`;
+        const ume = m === 'ume';
+        return `<div onclick="setUTab('${m}')" class="glass-card rounded-2xl p-4 space-y-2.5 cursor-pointer">
+          <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-white">${l}</h3><span class="text-[11px] text-sky-300">看明細 ›</span></div>
+          <div class="grid grid-cols-2 gap-2">
+            ${kpiTile(ume ? '共同基金＋收入' : '收入', s.income, 'text-emerald-300')}
+            ${ume ? '' : kpiTile('預存分配', s.budget, 'text-sky-300')}
+            ${kpiTile('花費', s.spent, 'text-amber-300')}
+            ${ume ? '' : kpiTile('小確幸收入', s.extra, 'text-cyan-300')}
+            ${kpiTile(ume ? '剩餘可用' : '各項餘額合計', s.bal, s.bal < 0 ? 'text-rose-300' : 'text-white')}
+          </div></div>`;
+      }).join('');
+    }
+
+    // ----- Chumi / Weeki：讀試算表的月份明細（跟原本 U-chinn 一樣）-----
+    function renderPerson(mode) {
+      const col = colOfKey(model, selKey);
+      if (!model.cols.length || !col) {
         $('kpi-grid').innerHTML = '';
         $('calendar-card').innerHTML = '';
-        $('u-sections').innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-sm text-slate-400">${esc(model.error || '還沒有資料，請按右上角「讀取試算表」')}</div>`;
+        $('u-sections').innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-sm text-slate-400">${esc(model.cols.length ? '這個月沒有資料' : (model.error || '還沒有資料，請按右上角「讀取試算表」'))}</div>`;
         return;
       }
-      if (selCi === null || !model.cols.find((c) => c.ci === selCi)) selCi = curColIdx();
-      const curCi = curColIdx();
-      sel.innerHTML = model.cols.map((c) =>
-        `<option value="${c.ci}" ${c.ci === selCi ? 'selected' : ''}>${c.uy} 年 ${c.um} 月（${c.date.getMonth() + 1}/${payday(c.date.getFullYear(), c.date.getMonth() + 1)} 領薪）${c.ci === curCi ? ' · 目前' : ''}</option>`).join('');
-      const col = model.cols.find((c) => c.ci === selCi);
-      const d = monthData(selCi);
+      if (mode === 'ume') { renderUmePage(col); return; }
+      renderSheetPerson(col);
+    }
+    function renderSheetPerson(col) {
+      const ci = col.ci;
+      const d = monthData(ci);
 
       const incomeTotal = d.income.reduce((s, i) => s + i.v, 0);
       const budgetTotal = sumTotals(d.budget);
@@ -1009,6 +1086,113 @@
       lucide.createIcons();
     }
 
+
+
+    // ----- UMe：共同基金、收入、花費（手動輸入）-----
+    const UME_META = {
+      fund: { label: '共同基金（可使用）', short: '共同基金', icon: 'piggy-bank', color: 'text-amber-300', hint: '本月兩個人共同可以使用的金額，可以新增、修改' },
+      income: { label: '收入', short: '收入', icon: 'wallet', color: 'text-emerald-300', hint: '本月額外增加的金額' },
+      spent: { label: '花費', short: '花費', icon: 'receipt', color: 'text-sky-300', hint: '實際花掉的錢' }
+    };
+    const UME_TYPES = ['fund', 'income', 'spent'];
+    const pad = (n) => String(n).padStart(2, '0');
+    function fmtTs(ms) {
+      if (!ms) return '';
+      const d = new Date(ms);
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    const umeRecs = (type, ym) => S.ume.records.filter((r) => r.type === type && r.ym === ym).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    function umeRow(r) {
+      return `<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3 flex items-start justify-between gap-2">
+        <div class="min-w-0 space-y-0.5">
+          <div class="text-[10px] text-sky-300">🕒 ${r.createdAt ? '新增於 ' + fmtTs(r.createdAt) : '（舊紀錄）'}</div>
+          <div class="text-sm text-white truncate">${esc(r.item)}</div>
+          <div class="text-[11px] text-slate-400 truncate">${r.date ? esc(r.date.replace(/-/g, '/')) : esc(r.ym.replace('-', '/'))}${r.note ? '　' + esc(r.note) : ''}</div>
+        </div>
+        <div class="flex flex-col items-end gap-1.5 shrink-0">
+          <span class="font-mono text-sm text-slate-100">${r.type === 'spent' ? '-' : ''}${fmt(r.amount)}</span>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="openUme('${r.type}', '${r.id}')" title="修改" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+            <button type="button" onclick="deleteUme('${r.id}')" title="刪除" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 hover:text-rose-300"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+          </div>
+        </div>
+      </div>`;
+    }
+    function renderUmePage(col) {
+      const ym = col.ym;
+      const sum = (t) => umeRecs(t, ym).reduce((s, r) => s + Number(r.amount || 0), 0);
+      const fund = sum('fund'), income = sum('income'), spent = sum('spent');
+      const remaining = sumTotals(monthData(col.ci).balance);
+      const carried = S.ume.carry ? remaining - (fund + income - spent) : 0;
+      $('kpi-grid').innerHTML =
+        kpiTile('共同基金（本月可使用）', fund, 'text-amber-300') +
+        kpiTile('收入', income, 'text-emerald-300') +
+        kpiTile('花費', spent, 'text-sky-300') +
+        kpiTile('剩餘可用', remaining, remaining < 0 ? 'text-rose-300' : 'text-white', carried ? `<div class="text-[10px] text-slate-500 mt-0.5">含上月結轉 ${fmt(carried)}</div>` : '') +
+        `<label class="col-span-2 flex items-center gap-2 text-xs text-slate-300 bg-slate-950/90 border border-slate-800 rounded-xl p-3 cursor-pointer"><input type="checkbox" ${S.ume.carry ? 'checked' : ''} onchange="toggleUmeCarry(this.checked)" class="accent-sky-500" />把上個月剩下的錢結轉到這個月<span class="text-slate-500">（剩餘可用 ＝ 結轉 ＋ 共同基金 ＋ 收入 − 花費）</span></label>` +
+        (remaining < 0 ? `<div class="col-span-2 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-100 text-xs p-3">⚠️ 本月花費已經超過可使用的金額 ${fmt(-remaining)}，請檢查共同基金或花費。</div>` : '');
+      $('calendar-card').innerHTML = '';
+      $('u-sections').innerHTML = UME_TYPES.map((t) => {
+        const m = UME_META[t], list = umeRecs(t, ym);
+        const total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
+        return `<div class="glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2 min-w-0"><i data-lucide="${m.icon}" class="w-4 h-4 ${m.color} shrink-0"></i><span>${m.label}</span><span class="font-mono text-xs ${m.color}">${fmt(total)}</span></h3>
+            <button type="button" onclick="openUme('${t}')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 text-xs font-bold flex items-center gap-1 shrink-0"><i data-lucide="plus" class="w-3.5 h-3.5"></i>新增</button>
+          </div>
+          <div class="text-[10px] text-slate-500 -mt-1">${m.hint}</div>
+          ${list.length ? `<div class="space-y-2">${list.map(umeRow).join('')}</div>` : `<div class="text-xs text-slate-500 py-3 text-center">${t === 'fund' ? '還沒有設定本月共同基金，按右上角「＋ 新增」' : '還沒有紀錄'}</div>`}
+        </div>`;
+      }).join('');
+    }
+    function toggleUmeCarry(on) { S.ume.carry = !!on; save(); rebuildModel(); renderAll(); }
+
+    let umeType = 'spent';
+    function setUmeType(t) {
+      umeType = t;
+      $('ume-types').innerHTML = UME_TYPES.map((x) => `<button type="button" onclick="setUmeType('${x}')" class="px-3 py-2 rounded-xl text-xs font-bold border ${x === t ? 'bg-sky-500/20 border-sky-400 text-sky-100' : 'bg-slate-900 border-slate-700 text-slate-400'}">${UME_META[x].short}</button>`).join('');
+      $('ume-hint').textContent = UME_META[t].hint;
+      $('ume-date-wrap').classList.toggle('hidden', t !== 'spent');
+      const items = [...new Set(S.ume.records.filter((r) => r.type === t).map((r) => r.item))];
+      $('ume-items').innerHTML = items.map((i) => `<option value="${esc(i)}"></option>`).join('');
+    }
+    function openUme(type, id) {
+      const r = id ? S.ume.records.find((x) => x.id === id) : null;
+      const ym = r ? r.ym : keyToYm(selKey);
+      $('ume-id').value = r ? r.id : '';
+      $('ume-title').textContent = r ? '修改紀錄' : '新增紀錄';
+      $('ume-month').value = ym;
+      $('ume-date').value = r && r.date ? r.date : (ym === todayStr().slice(0, 7) ? todayStr() : ym + '-01');
+      $('ume-item').value = r ? r.item : (type === 'fund' ? '共同基金' : '');
+      $('ume-amount').value = r ? r.amount : '';
+      $('ume-note').value = r ? r.note || '' : '';
+      setUmeType(r ? r.type : type);
+      $('ume-del').classList.toggle('hidden', !r);
+      const m = $('ume-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeUme() { const m = $('ume-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function saveUme() {
+      const id = $('ume-id').value;
+      const ym = $('ume-month').value || keyToYm(selKey);
+      const item = $('ume-item').value.trim();
+      const amount = Number($('ume-amount').value);
+      if (!item) return toast('請填寫項目名稱');
+      if (!Number.isFinite(amount) || amount === 0) return toast('請填寫不為 0 的金額');
+      const data = { type: umeType, ym, item, amount, note: $('ume-note').value.trim(), date: umeType === 'spent' ? ($('ume-date').value || '') : '' };
+      if (id) { const r = S.ume.records.find((x) => x.id === id); if (r) Object.assign(r, data); }
+      else S.ume.records.push(Object.assign({ id: uid('u'), createdAt: Date.now() }, data));
+      selKey = ymToKey(ym);
+      save(); rebuildModel(); closeUme(); renderAll(); toast('已儲存');
+    }
+    function deleteUme(id) {
+      const r = S.ume.records.find((x) => x.id === id);
+      if (!r || !confirm(`確定要刪除「${r.item}  ${fmt(r.amount)}」這筆紀錄嗎？`)) return;
+      S.ume.records = S.ume.records.filter((x) => x.id !== id);
+      save(); rebuildModel(); closeUme(); renderAll(); toast('已刪除');
+    }
+    function deleteUmeFromModal() { deleteUme($('ume-id').value); }
+
     // ----- 月曆（平日 / 假日天數）-----
     const holidayCache = {};
     function loadHolidays(y) {
@@ -1016,7 +1200,7 @@
       holidayCache[y] = null;
       fetch(`https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/${y}.json`)
         .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((arr) => { const m = {}; arr.forEach((o) => { m[o.date] = o; }); holidayCache[y] = m; if (!monthPicked) selCi = curColIdx(); if (activeTab === 'uchinn') renderUchinn(); })
+        .then((arr) => { const m = {}; arr.forEach((o) => { m[o.date] = o; }); holidayCache[y] = m; if (!monthPicked) selKey = null; if (activeTab === 'uchinn') renderUchinn(); })
         .catch(() => { holidayCache[y] = false; });
     }
     function dayInfo(y, m, d) {
@@ -1062,11 +1246,11 @@
     }
 
     function renderAll() {
-      renderUchinn(); renderHogiah(); renderProject(); renderWish(); renderInvest();
+      renderUchinn(); renderHogiah(); renderWish();
       lucide.createIcons();
     }
 
-    // ==================== Ho-giah：緊急預備金 + 還款專案 ====================
+    // ==================== Ho-giah：緊急預備金 ====================
     function saveEmergency() {
       S.emergency = { target: Number($('em-target').value) || 0, current: Number($('em-current').value) || 0, monthly: Number($('em-monthly').value) || 0 };
       save(); renderEmergency();
@@ -1089,257 +1273,6 @@
         <div class="flex items-baseline justify-between text-xs"><span class="text-slate-400">進度</span><span class="font-mono font-bold text-white">${fmt(e.current)} / ${fmt(e.target)} <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">${pct}%</span></span></div>
         <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full" style="width:${pct}%"></div></div>
         <div class="text-xs">${line}${e.target > 0 && gap > 0 ? ` <span class="text-slate-500">（還差 ${fmt(gap)}）</span>` : ''}</div>`;
-    }
-
-    const ledSum = (p) => (p.history || []).reduce((s, e) => s + Number(e.amount || 0), 0);
-    function reconcile(p) {
-      if (!Array.isArray(p.history)) p.history = [];
-      const saved = Math.max(0, Number(p.savedAmount || 0));
-      const diff = saved - ledSum(p);
-      if (Math.abs(diff) > 0.001) p.history.push({ id: uid('e'), ts: Date.now(), date: todayStr(), amount: diff, note: p.history.length ? '手動調整' : '初始金額' });
-    }
-
-    function renderProject() {
-      const all = S.projects;
-      const list = all.filter((p) => !p.completed);
-      const tt = list.reduce((s, p) => s + Math.max(0, Number(p.targetAmount || 0)), 0);
-      const tp = list.reduce((s, p) => s + Math.max(0, Number(p.savedAmount || 0)), 0);
-      $('hg-kpi-target').textContent = fmt(tt);
-      $('hg-kpi-paid').textContent = fmt(tp);
-      $('hg-kpi-left').textContent = fmt(Math.max(0, tt - tp));
-      $('hg-kpi-pct').textContent = (tt > 0 ? Math.min(100, Math.round((tp / tt) * 100)) : 0) + '%';
-      $('hg-done-btn').textContent = `✅ 已完成 (${all.filter((p) => p.completed).length})`;
-      const el = $('hg-list');
-      if (!list.length) {
-        el.innerHTML = '<div class="glass-card rounded-2xl p-8 text-center text-slate-400 text-sm md:col-span-2">還沒有專案，請在上方新增第一個還款專案。</div>';
-        return;
-      }
-      el.innerHTML = list.map((p) => {
-        const target = Math.max(1, Number(p.targetAmount || 0));
-        const paid = Math.max(0, Number(p.savedAmount || 0));
-        const pct = Math.min(100, Math.round((paid / target) * 100));
-        let dl = '<span class="text-slate-500">未設定完成日期</span>';
-        if (p.deadline) {
-          const diff = Math.ceil((new Date(p.deadline) - new Date(todayStr())) / 86400000);
-          dl = `<span class="font-mono text-slate-300">預計完成：${esc(p.deadline)}（${diff >= 0 ? '剩 ' + diff + ' 天' : '已逾期 ' + Math.abs(diff) + ' 天'}）</span>`;
-        }
-        return `
-          <div class="relative overflow-hidden rounded-2xl min-w-0">
-            <div class="swipe-panel opacity-0 absolute inset-y-0 right-0 w-24 bg-emerald-600 rounded-r-2xl"><button type="button" onclick="completeProject('${p.id}')" class="w-full h-full text-white text-sm font-bold">✓ 完成</button></div>
-            <div data-swipe-id="${p.id}" style="touch-action: pan-y" onclick="swipeClick(this, '${p.id}')" class="relative cursor-pointer glass-card rounded-2xl p-5 border border-slate-800/90 flex flex-col gap-3 min-w-0 bg-[#0b1221]">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0"><h4 class="text-base font-bold text-white break-words">${esc(p.item)}</h4><div class="text-xs mt-1">${dl}</div></div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" onclick="event.stopPropagation(); editProject('${p.id}')" class="p-2 rounded-xl bg-slate-800/90 text-slate-300 border border-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                  <button type="button" onclick="event.stopPropagation(); deleteProject('${p.id}')" class="p-2 rounded-xl bg-slate-800/90 text-slate-400 hover:text-rose-300 border border-slate-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                </div>
-              </div>
-              <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="bg-slate-900/80 rounded-xl p-2 border border-slate-800/80"><div class="text-[10px] text-slate-400">目標金額</div><div class="text-xs font-mono font-bold text-amber-300 mt-0.5">${fmt(target)}</div></div>
-                <div class="bg-slate-900/80 rounded-xl p-2 border border-slate-800/80"><div class="text-[10px] text-slate-400">已還款</div><div class="text-xs font-mono font-bold text-sky-300 mt-0.5">${fmt(paid)}</div></div>
-                <div class="bg-slate-900/80 rounded-xl p-2 border border-slate-800/80"><div class="text-[10px] text-slate-400">尚餘</div><div class="text-xs font-mono font-bold text-emerald-300 mt-0.5">${fmt(Math.max(0, target - paid))}</div></div>
-              </div>
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-xs"><span class="text-slate-400">還款進度</span><span class="font-mono font-bold text-white">${pct}%</span></div>
-                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 rounded-full" style="width:${pct}%"></div></div>
-              </div>
-              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-                <span class="text-[11px] text-slate-400">快速還款：</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="event.stopPropagation(); quickPay('${p.id}', 1000)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-sky-300">+$1,000</button>
-                  <button type="button" onclick="event.stopPropagation(); quickPay('${p.id}', 5000)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-emerald-300">+$5,000</button>
-                </div>
-              </div>
-            </div>
-          </div>`;
-      }).join('');
-    }
-
-    function submitProject(e) {
-      e.preventDefault();
-      const id = $('hg-edit-id').value;
-      const item = $('hg-name').value.trim();
-      const target = Number($('hg-target').value);
-      const raw = $('hg-saved').value.trim();
-      const saved = raw === '' ? 0 : Number(raw);
-      const deadline = $('hg-deadline').value || '';
-      if (!item) return toast('請填寫專案名稱');
-      if (!Number.isFinite(target) || target <= 0) return toast('請填寫大於 0 的目標金額');
-      if (!Number.isFinite(saved) || saved < 0) return toast('已還款金額請填 0 以上的數字');
-      let p;
-      if (id) { p = S.projects.find((x) => x.id === id); if (p) Object.assign(p, { item, targetAmount: target, savedAmount: saved, deadline }); toast('已更新專案'); }
-      else { p = { id: uid('hg'), item, targetAmount: target, savedAmount: saved, deadline, history: [] }; S.projects.push(p); toast('已新增專案'); }
-      if (p) reconcile(p);
-      save(); cancelEditProject(); renderProject(); lucide.createIcons();
-    }
-    function editProject(id) {
-      const p = S.projects.find((x) => x.id === id); if (!p) return;
-      $('hg-edit-id').value = p.id; $('hg-name').value = p.item; $('hg-target').value = p.targetAmount;
-      $('hg-saved').value = p.savedAmount || 0; $('hg-deadline').value = p.deadline || '';
-      $('hg-form-title').textContent = '修改專案：' + p.item; $('hg-submit-btn').textContent = '儲存修改'; $('hg-cancel-btn').classList.remove('hidden');
-      $('hg-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    function cancelEditProject() {
-      $('hg-form').reset(); $('hg-edit-id').value = '';
-      $('hg-form-title').textContent = '新增還款專案'; $('hg-submit-btn').textContent = '新增專案'; $('hg-cancel-btn').classList.add('hidden');
-    }
-    function deleteProject(id) {
-      const p = S.projects.find((x) => x.id === id);
-      if (!p || !confirm(`確定要刪除「${p.item}」與它的所有還款紀錄嗎？`)) return;
-      S.projects = S.projects.filter((x) => x.id !== id); save(); renderProject(); lucide.createIcons(); toast('已刪除專案');
-    }
-    function quickPay(id, delta) {
-      const p = S.projects.find((x) => x.id === id); if (!p) return;
-      reconcile(p);
-      p.history.push({ id: uid('e'), ts: Date.now(), date: todayStr(), amount: delta, note: '快速還款' });
-      p.savedAmount = Math.max(0, ledSum(p)); save(); renderProject(); lucide.createIcons(); toast(`已還款 ${fmt(delta)}`);
-    }
-    function completeProject(id) {
-      const p = S.projects.find((x) => x.id === id); if (!p) return;
-      p.completed = true; p.completedAt = todayStr(); save(); renderProject(); lucide.createIcons(); toast(`🎉「${p.item}」已完成`);
-    }
-
-    // ----- 左滑完成 -----
-    let swipeSuppress = 0;
-    function setPanel(card, show) { const p = card.parentElement.querySelector('.swipe-panel'); if (p) p.style.opacity = show ? '1' : '0'; }
-    function closeSwipe(card) { card.style.transition = 'transform .2s'; card.style.transform = ''; card.dataset.open = '0'; setTimeout(() => setPanel(card, false), 200); }
-    function swipeClick(card, id) {
-      if (Date.now() < swipeSuppress) return;
-      if (card.dataset.open === '1') { closeSwipe(card); return; }
-      openLedger(id);
-    }
-    function initSwipe() {
-      const list = $('hg-list'); let st = null;
-      list.addEventListener('pointerdown', (e) => {
-        const card = e.target.closest('[data-swipe-id]');
-        if (!card || e.target.closest('button')) return;
-        list.querySelectorAll('[data-open="1"]').forEach((o) => { if (o !== card) closeSwipe(o); });
-        st = { card, x: e.clientX, y: e.clientY, dx: 0, active: false, w: card.offsetWidth, base: card.dataset.open === '1' ? -96 : 0, pid: e.pointerId };
-      });
-      list.addEventListener('pointermove', (e) => {
-        if (!st) return;
-        const dx = e.clientX - st.x, dy = e.clientY - st.y;
-        if (!st.active) {
-          if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-            st.active = true;
-            try { st.card.setPointerCapture(st.pid); } catch (err) { /* ignore */ }
-            st.card.style.transition = 'none'; setPanel(st.card, true);
-          } else if (Math.abs(dy) > 10) { st = null; return; } else return;
-        }
-        st.dx = Math.min(0, st.base + dx);
-        st.card.style.transform = `translateX(${st.dx}px)`;
-      });
-      const end = () => {
-        if (!st) return;
-        const s = st; st = null;
-        if (!s.active) return;
-        swipeSuppress = Date.now() + 350;
-        const c = s.card; c.style.transition = 'transform .2s';
-        if (s.dx < -s.w * 0.55) { c.style.transform = 'translateX(-110%)'; setTimeout(() => completeProject(c.dataset.swipeId), 200); }
-        else if (s.dx < -60) { c.style.transform = 'translateX(-96px)'; c.dataset.open = '1'; }
-        else closeSwipe(c);
-      };
-      list.addEventListener('pointerup', end);
-      list.addEventListener('pointercancel', end);
-    }
-
-    // ----- 已完成清單 -----
-    function openDone() { renderDone(); const m = $('done-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
-    function closeDone() { const m = $('done-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-    function renderDone() {
-      const list = S.projects.filter((p) => p.completed).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
-      $('done-list').innerHTML = list.length ? list.map((p) => `
-        <div onclick="closeDone(); openLedger('${p.id}')" class="cursor-pointer p-3 rounded-2xl bg-slate-900/90 border border-emerald-500/25 flex items-center justify-between gap-2">
-          <div class="min-w-0"><div class="text-sm font-bold text-white break-words">${esc(p.item)}</div>
-            <div class="text-[11px] font-mono text-slate-400 mt-0.5">${fmt(p.savedAmount)} / ${fmt(p.targetAmount)}</div>
-            <div class="text-[11px] text-emerald-300 mt-0.5">完成日 ${esc(p.completedAt || '')}</div></div>
-          <button type="button" onclick="event.stopPropagation(); restoreProject('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 shrink-0">還原</button>
-        </div>`).join('') : '<div class="text-center text-sm text-slate-500 py-8">還沒有已完成的專案<br><span class="text-[11px]">把專案框往左滑就會移到這裡</span></div>';
-    }
-    function restoreProject(id) {
-      const p = S.projects.find((x) => x.id === id); if (!p) return;
-      p.completed = false; delete p.completedAt; save(); renderDone(); renderProject(); lucide.createIcons(); toast('已還原');
-    }
-
-    // ----- 還款明細（新增 / 修改 / 刪除）-----
-    let ledId = null, ledEdit = null;
-    const curProj = () => S.projects.find((x) => x.id === ledId);
-    function openLedger(id) {
-      ledId = id; ledEdit = null;
-      const p = curProj(); if (!p) return;
-      reconcile(p);
-      $('ledger-add-date').value = todayStr(); $('ledger-add-amount').value = ''; $('ledger-add-note').value = '';
-      renderLedger();
-      const m = $('ledger-modal'); m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeLedger() { const m = $('ledger-modal'); m.classList.add('hidden'); m.classList.remove('flex'); ledId = null; ledEdit = null; }
-    function renderLedger() {
-      const p = curProj(); if (!p) return;
-      const target = Math.max(1, Number(p.targetAmount || 0)), paid = Math.max(0, Number(p.savedAmount || 0));
-      const pct = Math.min(100, Math.round((paid / target) * 100));
-      $('ledger-title').textContent = p.item;
-      $('ledger-summary').innerHTML = `
-        <div class="rounded-2xl p-3 bg-slate-900/80 border border-slate-800 space-y-2">
-          <div class="flex flex-wrap items-baseline justify-between gap-1 text-xs"><span class="text-slate-400">已還款</span>
-            <span class="font-mono font-bold text-white"><span class="text-sky-300">${fmt(paid)}</span> / ${fmt(target)} <span class="ml-1.5 px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">${pct}%</span></span></div>
-          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 rounded-full" style="width:${pct}%"></div></div>
-          <div class="text-[11px] text-slate-400 text-right">尚餘 ${fmt(Math.max(0, target - paid))}</div></div>`;
-      const list = [...p.history].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.ts || 0) - (a.ts || 0));
-      const cls = 'min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500';
-      $('ledger-list').innerHTML = list.length ? list.map((e) => {
-        if (ledEdit === e.id) return `
-          <div class="p-3 rounded-2xl bg-slate-900/90 border border-sky-500/40 space-y-2">
-            <div class="grid grid-cols-2 gap-2">
-              <input type="date" id="led-date" value="${e.date}" class="${cls} font-mono" />
-              <input type="number" inputmode="decimal" id="led-amount" value="${e.amount}" class="${cls} font-mono" />
-              <input type="text" id="led-note" value="${esc(e.note || '')}" maxlength="30" placeholder="備註" class="${cls} col-span-2" />
-            </div>
-            <div class="flex justify-end gap-2">
-              <button type="button" onclick="ledEdit=null; renderLedger()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">取消</button>
-              <button type="button" onclick="ledgerSave('${e.id}')" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-bold">儲存修改</button>
-            </div>
-          </div>`;
-        const a = Number(e.amount || 0);
-        const t = e.ts ? new Date(e.ts) : null;
-        return `
-          <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[11px] font-mono text-slate-400">${esc(e.date)} ${t ? pad2(t.getHours()) + ':' + pad2(t.getMinutes()) : ''}</div>
-              <div class="text-sm font-mono font-bold ${a >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${a >= 0 ? '+' : '-'}${fmt(Math.abs(a))}</div>
-              ${e.note ? `<div class="text-[11px] text-slate-400 break-words">${esc(e.note)}</div>` : ''}
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="ledEdit='${e.id}'; renderLedger()" class="p-2 rounded-lg bg-slate-800 text-slate-300 border border-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-              <button type="button" onclick="ledgerDel('${e.id}')" class="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-rose-300 border border-slate-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-          </div>`;
-      }).join('') : '<div class="text-center text-sm text-slate-500 py-6">還沒有任何紀錄</div>';
-      lucide.createIcons();
-    }
-    function ledgerAfter(msg) { const p = curProj(); p.savedAmount = Math.max(0, ledSum(p)); save(); renderProject(); renderLedger(); if (msg) toast(msg); }
-    function ledgerAdd() {
-      const p = curProj(); if (!p) return;
-      const amount = Number($('ledger-add-amount').value);
-      if (!Number.isFinite(amount) || amount === 0) return toast('請輸入不為 0 的金額');
-      if (ledSum(p) + amount < 0) return toast('這筆會讓總額小於 0');
-      p.history.push({ id: uid('e'), ts: Date.now(), date: $('ledger-add-date').value || todayStr(), amount, note: $('ledger-add-note').value.trim() });
-      $('ledger-add-amount').value = ''; $('ledger-add-note').value = '';
-      ledgerAfter('已新增');
-    }
-    function ledgerSave(eid) {
-      const p = curProj(); const e = p.history.find((x) => x.id === eid); if (!e) return;
-      const amount = Number($('led-amount').value);
-      if (!Number.isFinite(amount) || amount === 0) return toast('請輸入不為 0 的金額');
-      if (ledSum(p) - Number(e.amount || 0) + amount < 0) return toast('修改後總額會小於 0');
-      e.amount = amount; e.date = $('led-date').value || e.date; e.note = $('led-note').value.trim(); ledEdit = null;
-      ledgerAfter('已儲存修改');
-    }
-    function ledgerDel(eid) {
-      const p = curProj(); const e = p.history.find((x) => x.id === eid); if (!e) return;
-      if (ledSum(p) - Number(e.amount || 0) < 0) return toast('刪除後總額會小於 0，請先修改其他筆');
-      if (!confirm('確定要刪除這筆紀錄嗎？')) return;
-      p.history = p.history.filter((x) => x.id !== eid);
-      ledgerAfter('已刪除');
     }
 
     // ==================== Ho-giah：每月每年總覽 + 各種存錢計畫 ====================
@@ -1491,9 +1424,16 @@
     }
     function selectHgYear(y) { hgYear = y; renderHogiah(); }
 
+    function renderHgModes() {
+      $('hg-modes').innerHTML = MODES.map(([k, l]) => `<button type="button" onclick="setHgMode('${k}')" class="px-4 py-2 rounded-xl text-sm font-bold border ${hgMode === k ? 'bg-sky-500/20 border-sky-400 text-sky-100' : 'bg-slate-900 border-slate-800 text-slate-400'}">${l}</button>`).join('');
+    }
     function renderHogiah() {
       renderEmergency();
       renderPlans();
+      renderHgModes();
+      withModel(hgMode, renderHogiahOverview);
+    }
+    function renderHogiahOverview() {
       const years = [...new Set(model.cols.map((c) => c.uy))].sort();
       if (!years.length) { $('hg-years').innerHTML = ''; $('hg-overview').innerHTML = sectionEmpty; return; }
       const thisYear = new Date().getFullYear();
@@ -1513,11 +1453,6 @@
       const extra = rows.reduce((s, r) => s + r.extra, 0);
       const endBal = rows.length ? rows[rows.length - 1].balance : 0;
       const tile = (l, v, c) => `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400">${l}</div><div class="text-base font-mono font-bold ${c} mt-1">${v}</div></div>`;
-
-      const active = S.projects.filter((p) => !p.completed);
-      const tt = active.reduce((s, p) => s + Math.max(0, Number(p.targetAmount || 0)), 0);
-      const tp = active.reduce((s, p) => s + Math.max(0, Number(p.savedAmount || 0)), 0);
-      const rp = tt > 0 ? Math.min(100, Math.round((tp / tt) * 100)) : 0;
 
       const nowYm = new Date().getFullYear() * 12 + new Date().getMonth();
 
@@ -1576,11 +1511,6 @@
         <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs flex items-center justify-between">
           <span class="text-slate-400">年度最後一個月的各銀行餘額</span><span class="font-mono font-bold text-white">${fmt(endBal)}</span>
         </div>
-        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 space-y-1.5">
-          <div class="flex items-center justify-between text-xs"><span class="text-slate-400">還款狀況（Project）</span><button type="button" onclick="switchTab('project')" class="text-sky-300 font-bold">查看 ›</button></div>
-          <div class="flex items-baseline justify-between text-xs"><span class="font-mono text-white">${fmt(tp)} / ${fmt(tt)}</span><span class="font-mono font-bold text-emerald-300">${rp}%</span></div>
-          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 rounded-full" style="width:${rp}%"></div></div>
-        </div>
         <div class="rounded-xl bg-slate-900/60 border border-slate-800 overflow-hidden">
           <div class="grid grid-cols-5 gap-1 px-3 py-2 text-[10px] text-slate-400 border-b border-slate-800"><span>月份</span><span class="text-right">收入</span><span class="text-right">預存</span><span class="text-right">花費</span><span class="text-right">餘額</span></div>
           ${rows.map((r) => `
@@ -1592,7 +1522,7 @@
               <span class="text-right text-white">${fmt(r.balance)}</span>
             </div>`).join('')}
         </div>
-        <div class="text-[10px] text-slate-500">資料來自 U-chinn 試算表；「花費」含現金領出（領出視為全部花掉，已過發薪日的月份才計入），以及有填當月花費的月份，儲蓄率也只計算這些月份：（收入＋小確幸收入 − 花費）÷（收入＋小確幸收入）。</div>`;
+        <div class="text-[10px] text-slate-500">${hgMode === 'ume' ? '資料來自 UMe 手動輸入的紀錄' : '資料來自 ' + modeLabel(hgMode) + ' 的試算表'}；「花費」含現金領出（領出視為全部花掉，已過發薪日的月份才計入），以及有填當月花費的月份，儲蓄率也只計算這些月份：（收入＋小確幸收入 − 花費）÷（收入＋小確幸收入）。</div>`;
       lucide.createIcons();
     }
 
@@ -1672,16 +1602,22 @@
     // ==================== hay-gwan：願望清單 ====================
     const BAL_PREFIX = '__manual';
     function balanceKeys() {
-      const seen = {}, out = [];
-      model.rows.filter((r) => r.section === 'balance' && !isTotalLabel(r.item)).forEach((r) => {
-        const k = r.bank + '|' + r.item;
-        if (!seen[k]) { seen[k] = 1; out.push({ key: k, label: `${r.bank} ${r.item}` }); }
+      const out = [];
+      MODES.forEach(([m, l]) => {
+        models[m].rows.filter((r) => r.section === 'balance' && !isTotalLabel(r.item)).forEach((r) => {
+          const k = m + '::' + r.bank + '|' + r.item;
+          if (!out.find((o) => o.key === k)) out.push({ key: k, label: `[${l}] ${r.bank} ${r.item}` });
+        });
       });
       return out;
     }
-    function balanceAt(key, ci) {
-      const r = model.rows.find((x) => x.section === 'balance' && (x.bank + '|' + x.item) === key);
-      return r && r.vals[ci] !== undefined ? r.vals[ci] : null;
+    function parseSrc(src) { const i = String(src).indexOf('::'); return i > 0 ? [src.slice(0, i), src.slice(i + 2)] : ['chumi', src]; }
+    function balanceAtKey(src, key) {
+      const [m, k] = parseSrc(src);
+      const mm = models[m]; const col = colOfKey(mm, key);
+      if (!col) return null;
+      const r = mm.rows.find((x) => x.section === 'balance' && (x.bank + '|' + x.item) === k);
+      return r && r.vals[col.ci] !== undefined ? r.vals[col.ci] : null;
     }
     function fillWishSource() {
       const sel = $('wish-source'); const keep = sel.value;
@@ -1695,22 +1631,22 @@
 
     function renderWish() {
       fillWishSource();
-      const curCi = curColIdx();
+      const curKey = defaultKey();
       const cum = {};
       const active = S.wishes.filter((w) => !w.done);
       $('wish-list').innerHTML = active.length ? active.map((w) => {
         let bal = null, need = w.price, can = false, srcLabel = '未連結資金來源', eta = '';
         if (w.source === BAL_PREFIX) { bal = Number(w.manual || 0); can = bal >= w.price; srcLabel = '手動輸入已存金額'; }
         else if (w.source) {
-          bal = balanceAt(w.source, curCi);
+          bal = balanceAtKey(w.source, curKey);
           cum[w.source] = (cum[w.source] || 0) + w.price;
           need = cum[w.source];
-          srcLabel = w.source.replace('|', ' ');
-          if (bal === null) { srcLabel += '（試算表找不到這一項）'; bal = 0; }
+          { const [sm, sk] = parseSrc(w.source); srcLabel = '[' + modeLabel(sm) + '] ' + sk.replace('|', ' '); }
+          if (bal === null) { srcLabel += '（找不到這一項）'; bal = 0; }
           can = bal >= need;
           if (!can) {
-            const hit = model.cols.find((c) => c.ci >= curCi && (balanceAt(w.source, c.ci) || 0) >= need);
-            eta = hit ? `依試算表預估 ${hit.uy} 年 ${hit.um} 月可以買` : '依目前試算表的月份，還看不到何時存得夠';
+            const hit = models[parseSrc(w.source)[0]].cols.find((c) => keyOfCol(c) >= curKey && (balanceAtKey(w.source, keyOfCol(c)) || 0) >= need);
+            eta = hit ? `依目前資料預估 ${hit.uy} 年 ${hit.um} 月可以買` : '依目前資料的月份，還看不到何時存得夠';
           }
         }
         const pct = bal !== null && need > 0 ? Math.min(100, Math.round((bal / need) * 100)) : 0;
@@ -1782,90 +1718,26 @@
       if (!w || !confirm(`確定要刪除「${w.name}」嗎？`)) return;
       S.wishes = S.wishes.filter((x) => x.id !== id); save(); renderWish();
     }
-    function buyWish(id) { const w = S.wishes.find((x) => x.id === id); if (!w) return; w.done = true; w.doneAt = todayStr(); save(); renderWish(); toast('🎉 買到了！記得到試算表扣掉這筆'); }
+    function buyWish(id) { const w = S.wishes.find((x) => x.id === id); if (!w) return; w.done = true; w.doneAt = todayStr(); save(); renderWish(); toast('🎉 買到了！記得到記帳資料裡把這筆花費記上去'); }
     function unbuyWish(id) { const w = S.wishes.find((x) => x.id === id); if (!w) return; w.done = false; delete w.doneAt; save(); renderWish(); }
     function setWishManual(id, v) { const w = S.wishes.find((x) => x.id === id); if (!w) return; w.manual = Number(v) || 0; save(); renderWish(); }
 
-    // ==================== Tau-tsu：投資（基金 / 股票）====================
-    const TYPE_COLOR = { '基金': ['bg-sky-400', 'text-sky-300'], '股票': ['bg-emerald-400', 'text-emerald-300'], '其他': ['bg-violet-400', 'text-violet-300'] };
-    const pl = (i) => Number(i.value || 0) - Number(i.cost || 0);
-    function renderInvest() {
-      const items = S.invest;
-      const cost = items.reduce((s, i) => s + Number(i.cost || 0), 0);
-      const value = items.reduce((s, i) => s + Number(i.value || 0), 0);
-      const gain = value - cost;
-      const rate = cost > 0 ? (gain / cost) * 100 : 0;
-      const tile = (l, v, c) => `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400">${l}</div><div class="text-base font-mono font-bold ${c} mt-1">${v}</div></div>`;
-      $('inv-kpi').innerHTML = tile('累計投入成本', fmt(cost), 'text-amber-300') + tile('目前市值', fmt(value), 'text-sky-300') +
-        tile('損益', (gain >= 0 ? '+' : '') + fmt(gain), gain >= 0 ? 'text-emerald-300' : 'text-rose-300') +
-        tile('報酬率', (rate >= 0 ? '+' : '') + rate.toFixed(2) + '%', rate >= 0 ? 'text-emerald-300' : 'text-rose-300');
-      const types = ['基金', '股票', '其他'];
-      const sums = types.map((t) => ({ t, v: items.filter((i) => i.type === t).reduce((s, i) => s + Number(i.value || 0), 0) })).filter((x) => x.v > 0);
-      $('inv-alloc').innerHTML = value > 0 ? `
-        <div class="space-y-1.5"><div class="text-[11px] text-slate-400">市值配置</div>
-          <div class="flex h-2.5 rounded-full overflow-hidden bg-slate-800">${sums.map((x) => `<div class="${TYPE_COLOR[x.t][0]}" style="width:${(x.v / value) * 100}%"></div>`).join('')}</div>
-          <div class="flex flex-wrap gap-x-3 text-[11px]">${sums.map((x) => `<span class="${TYPE_COLOR[x.t][1]}">${x.t} ${Math.round((x.v / value) * 100)}%</span>`).join('')}</div></div>` : '';
-      $('inv-list').innerHTML = items.length ? items.map((i) => {
-        const g = pl(i), r = Number(i.cost) > 0 ? (g / Number(i.cost)) * 100 : 0;
-        return `
-          <div class="glass-card rounded-2xl p-4 space-y-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex items-center gap-2"><span class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-800 ${(TYPE_COLOR[i.type] || TYPE_COLOR['其他'])[1]}">${esc(i.type)}</span><span class="text-base font-bold text-white break-words">${esc(i.name)}</span></div>
-              <div class="flex items-center gap-1 shrink-0">
-                <button type="button" onclick="editInvest('${i.id}')" class="p-2 rounded-lg bg-slate-800 text-slate-300 border border-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                <button type="button" onclick="deleteInvest('${i.id}')" class="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-rose-300 border border-slate-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-              </div>
-            </div>
-            <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="bg-slate-900/80 rounded-xl p-2 border border-slate-800/80"><div class="text-[10px] text-slate-400">投入成本</div><div class="text-xs font-mono font-bold text-amber-300 mt-0.5">${fmt(i.cost)}</div></div>
-              <div class="bg-slate-900/80 rounded-xl p-2 border border-slate-800/80"><div class="text-[10px] text-slate-400">目前市值</div><div class="text-xs font-mono font-bold text-sky-300 mt-0.5">${fmt(i.value)}</div></div>
-              <div class="bg-slate-900/80 rounded-xl p-2 border border-slate-800/80"><div class="text-[10px] text-slate-400">損益</div><div class="text-xs font-mono font-bold ${g >= 0 ? 'text-emerald-300' : 'text-rose-300'} mt-0.5">${g >= 0 ? '+' : ''}${fmt(g)}<br><span class="text-[10px]">${r >= 0 ? '+' : ''}${r.toFixed(2)}%</span></div></div>
-            </div>
-            <label class="flex items-center justify-between gap-2 text-[11px] text-slate-400">快速更新市值<input type="number" inputmode="decimal" value="${i.value}" onchange="setInvestValue('${i.id}', this.value)" class="w-36 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white focus:outline-none focus:border-sky-400" /></label>
-          </div>`;
-      }).join('') : '<div class="glass-card rounded-2xl p-8 text-center text-slate-400 text-sm">還沒有投資項目，請在上面新增基金或股票。</div>';
-      lucide.createIcons();
-    }
-    function submitInvest(e) {
-      e.preventDefault();
-      const id = $('inv-edit-id').value;
-      const name = $('inv-name').value.trim(), cost = Number($('inv-cost').value);
-      const vRaw = $('inv-value').value.trim();
-      if (!name) return toast('請填寫名稱或代號');
-      if (!Number.isFinite(cost) || cost < 0) return toast('請填寫投入成本');
-      const value = vRaw === '' ? cost : Number(vRaw);
-      const data = { type: $('inv-type').value, name, cost, value, updatedAt: todayStr() };
-      if (id) { const i = S.invest.find((x) => x.id === id); if (i) Object.assign(i, data); toast('已更新'); }
-      else { S.invest.push(Object.assign({ id: uid('i') }, data)); toast('已新增投資項目'); }
-      save(); cancelEditInvest(); renderInvest();
-    }
-    function editInvest(id) {
-      const i = S.invest.find((x) => x.id === id); if (!i) return;
-      $('inv-edit-id').value = i.id; $('inv-type').value = i.type; $('inv-name').value = i.name; $('inv-cost').value = i.cost; $('inv-value').value = i.value;
-      $('inv-form-title').textContent = '修改：' + i.name; $('inv-submit-btn').textContent = '儲存修改'; $('inv-cancel-btn').classList.remove('hidden');
-      $('inv-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    function cancelEditInvest() {
-      ['inv-edit-id', 'inv-name', 'inv-cost', 'inv-value'].forEach((i) => { $(i).value = ''; });
-      $('inv-form-title').textContent = '新增投資項目'; $('inv-submit-btn').textContent = '新增投資項目'; $('inv-cancel-btn').classList.add('hidden');
-    }
-    function deleteInvest(id) {
-      const i = S.invest.find((x) => x.id === id);
-      if (!i || !confirm(`確定要刪除「${i.name}」嗎？`)) return;
-      S.invest = S.invest.filter((x) => x.id !== id); save(); renderInvest();
-    }
-    function setInvestValue(id, v) {
-      const i = S.invest.find((x) => x.id === id); if (!i) return;
-      i.value = Number(v) || 0; i.updatedAt = todayStr(); save(); renderInvest(); toast('已更新市值');
-    }
-
     // ==================== 啟動 ====================
-    setupPwaAssets();
+    if (EMBED) {
+      document.body.classList.add('embed');
+      // 放在 UMe 裡面：底部導覽由 UMe 控制，UMe 會用訊息通知要切到哪個分頁
+      window.addEventListener('message', (e) => {
+        const d = e.data;
+        if (d && d.mn === 'tab' && (d.tab === 'uchinn' || d.tab === 'hogiah')) switchTab(d.tab);
+      });
+    } else {
+      setupPwaAssets();
+    }
     rebuildModel();
-    initSwipe();
     switchTab('uchinn');
     renderAll();
     lucide.createIcons();
+    if (EMBED) parent.postMessage({ mn: 'ready' }, '*');
   </script>
 </body>
 </html>
