@@ -641,7 +641,7 @@
     function buildUmeModel() {
       const recs = (S.ume.records || []).filter((r) => /^\d{4}-\d{2}$/.test(r.ym));
       const keys = recs.map((r) => ymToKey(r.ym));
-      const base = defaultKey();
+      const base = nowKey();   // UMe 的月份從「現在這個月」開始（不跟 Chumi 的發薪月份走）
       const lo = Math.min(base, ...keys), hi = Math.max(base + 1, ...keys);
       const cols = [];
       for (let k = lo; k <= hi; k++) {
@@ -894,8 +894,13 @@
       const n = ks[ks.indexOf(selKey) + dir];
       if (n !== undefined) { selKey = n; monthPicked = true; renderUchinn(); }
     }
-    function goCurrentMonth() { selKey = defaultKey(); monthPicked = false; renderUchinn(); }
-    function setUTab(t) { uTab = t; renderUchinn(); }
+    const currentKeyFor = (tab) => (tab === 'ume' ? nowKey() : defaultKey());
+    function goCurrentMonth() { selKey = currentKeyFor(uTab); monthPicked = false; renderUchinn(); }
+    function setUTab(t) {
+      uTab = t;
+      if (!monthPicked) selKey = currentKeyFor(t);   // 還沒手動選過月份：UMe 看目前這個月，Chumi／Weeki 照發薪日
+      renderUchinn();
+    }
     function setHgMode(m) { hgMode = m; hgYear = null; renderHogiah(); }
 
     function secRows(name) { return model.rows.filter((r) => r.section === name); }
@@ -984,7 +989,7 @@
       setStatus(uTab === 'all' ? 'Chumi、Weeki 讀試算表；UMe 手動輸入' : (labels[uTab] || ''));
       const ks = monthKeys(uTab);
       if (ks.length && !ks.includes(selKey)) selKey = ks.reduce((b, k) => (Math.abs(k - selKey) < Math.abs(b - selKey) ? k : b), ks[0]);
-      const cur = defaultKey();
+      const cur = currentKeyFor(uTab);
       $('month-select').innerHTML = ks.length
         ? ks.map((k) => `<option value="${k}" ${k === selKey ? 'selected' : ''}>${Math.floor(k / 12)} 年 ${(k % 12) + 1} 月${k === cur ? ' · 目前' : ''}</option>`).join('')
         : '<option>沒有資料</option>';
