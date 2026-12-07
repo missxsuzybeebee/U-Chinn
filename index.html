@@ -894,7 +894,8 @@
       const n = ks[ks.indexOf(selKey) + dir];
       if (n !== undefined) { selKey = n; monthPicked = true; renderUchinn(); }
     }
-    const currentKeyFor = (tab) => (tab === 'ume' ? nowKey() : defaultKey());
+    // 「目前」與「本月」都是指今天所在的月份（所有分頁一致）；那個月沒有資料的話，畫面會自動挑最接近的月份
+    const currentKeyFor = (tab) => nowKey();
     function goCurrentMonth() { selKey = currentKeyFor(uTab); monthPicked = false; renderUchinn(); }
     function setUTab(t) {
       uTab = t;
@@ -984,7 +985,7 @@
     }
 
     function renderUchinn() {
-      if (selKey === null) selKey = defaultKey();
+      if (selKey === null) selKey = currentKeyFor(uTab);
       renderUTabs();
       setStatus(uTab === 'all' ? 'Chumi、Weeki 讀試算表；UMe 手動輸入' : (labels[uTab] || ''));
       const ks = monthKeys(uTab);
