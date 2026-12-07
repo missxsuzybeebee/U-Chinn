@@ -1007,12 +1007,13 @@
     function renderOverview() {
       const sums = MODES.map(([m, l]) => [m, l, personSummary(m)]);
       const ok = sums.filter((x) => x[2]);
-      const T = (k) => ok.reduce((s, x) => s + x[2][k], 0);
+      // 上面四格只加總 Chumi 與 Weeki；UMe 的共同基金另外單獨看（下方 UMe 卡片）
+      const T = (k) => ok.filter((x) => x[0] !== 'ume').reduce((s, x) => s + x[2][k], 0);
       $('kpi-grid').innerHTML =
-        kpiTile('三人收入合計', T('income'), 'text-emerald-300') +
-        kpiTile('三人花費合計', T('spent'), 'text-amber-300') +
-        kpiTile('小確幸收入合計', T('extra'), 'text-cyan-300') +
-        kpiTile('三人餘額合計', T('bal'), 'text-white');
+        kpiTile('Chumi＋Weeki 收入合計', T('income'), 'text-emerald-300') +
+        kpiTile('Chumi＋Weeki 花費合計', T('spent'), 'text-amber-300') +
+        kpiTile('Chumi＋Weeki 小確幸收入合計', T('extra'), 'text-cyan-300') +
+        kpiTile('Chumi＋Weeki 餘額合計', T('bal'), 'text-white');
       $('calendar-card').innerHTML = '';
       $('u-sections').innerHTML = sums.map(([m, l, s]) => {
         if (!s) return `<div onclick="setUTab('${m}')" class="glass-card rounded-2xl p-4 cursor-pointer"><div class="text-sm font-bold text-white">${l}</div><div class="text-xs text-slate-500 mt-1">${esc(models[m].cols.length ? '這個月沒有資料' : (models[m].error || '還沒有資料'))}</div></div>`;
