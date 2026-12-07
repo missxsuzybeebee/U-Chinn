@@ -112,13 +112,17 @@
     <div class="max-w-5xl mx-auto px-4 pb-2">
       <div id="data-status" class="text-[11px] text-slate-400 font-mono truncate"></div>
     </div>
+    <!-- 切換人員（總覽／Chumi／Weeki／UMe）固定在最上方，不跟著畫面捲動 -->
+    <div class="max-w-5xl mx-auto px-4 pb-2.5">
+      <div id="u-tabs" class="flex gap-2 overflow-x-auto" style="scrollbar-width:none"></div>
+      <div id="hg-modes" class="hidden flex gap-2"></div>
+    </div>
   </header>
 
   <main class="max-w-5xl mx-auto px-4 py-5">
 
     <!-- ===================== U-chinn ===================== -->
     <section id="view-uchinn" class="space-y-4">
-      <div id="u-tabs" class="flex gap-2 overflow-x-auto pb-1" style="scrollbar-width:none"></div>
       <div id="u-tools" class="flex flex-wrap gap-2"></div>
       <div class="glass-card rounded-2xl p-4 border border-sky-500/25 space-y-3">
         <div class="flex items-center gap-2">
@@ -144,7 +148,6 @@
             <p class="text-xs text-slate-400">每月每年總覽、緊急預備金與各種存錢計畫</p>
           </div>
         </div>
-        <div id="hg-modes" class="flex gap-2"></div>
         <div id="hg-years" class="flex flex-wrap gap-2"></div>
         <div id="hg-overview" class="space-y-3"></div>
       </div>
@@ -393,6 +396,8 @@
     function switchTab(tab) {
       activeTab = tab;
       ['uchinn', 'hogiah', 'wish'].forEach((t) => { $('view-' + t).classList.toggle('hidden', t !== tab); });
+      $('u-tabs').classList.toggle('hidden', tab !== 'uchinn');
+      $('hg-modes').classList.toggle('hidden', tab !== 'hogiah');
       ['uchinn', 'hogiah'].forEach((t) => { const n = $('nav-' + t); if (n) n.classList.toggle('is-active', t === tab || (t === 'uchinn' && tab === 'wish')); });
       if (tab === 'uchinn') renderUchinn();
       if (tab === 'hogiah') renderHogiah();
@@ -659,7 +664,7 @@
         tot[k] = tot[k] || { fund: 0, income: 0, spent: 0 };
         if (r.type === 'spent') { tot[k].spent += a; add('spent', 'UMe', r.item, k, a); }
         else if (r.type === 'fund') { tot[k].fund += a; add('income', '共同基金', r.item, k, a); }
-        else { tot[k].income += a; add('income', '收入', r.item, k, a); }
+        else { tot[k].income += a; add('income', '額外收入', r.item, k, a); }
       });
       if (keys.length) {
         let bal = 0;
@@ -1027,7 +1032,7 @@
         return `<div onclick="setUTab('${m}')" class="glass-card rounded-2xl p-4 space-y-2.5 cursor-pointer">
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-white">${l}</h3><span class="text-[11px] text-sky-300">看明細 ›</span></div>
           <div class="grid grid-cols-2 gap-2">
-            ${kpiTile(ume ? '共同基金＋收入' : '收入', s.income, 'text-emerald-300')}
+            ${kpiTile(ume ? '共同基金＋額外收入' : '收入', s.income, 'text-emerald-300')}
             ${ume ? '' : kpiTile('預存分配', s.budget, 'text-sky-300')}
             ${kpiTile('花費', s.spent, 'text-amber-300')}
             ${ume ? '' : kpiTile('小確幸收入', s.extra, 'text-cyan-300')}
@@ -1098,7 +1103,7 @@
     // ----- UMe：共同基金、收入、花費（手動輸入）-----
     const UME_META = {
       fund: { label: '共同基金（可使用）', short: '共同基金', icon: 'piggy-bank', color: 'text-amber-300', hint: '本月兩個人共同可以使用的金額，可以新增、修改' },
-      income: { label: '收入', short: '收入', icon: 'wallet', color: 'text-emerald-300', hint: '本月額外增加的金額' },
+      income: { label: '額外收入', short: '額外收入', icon: 'wallet', color: 'text-emerald-300', hint: '本月額外增加的金額' },
       spent: { label: '花費', short: '花費', icon: 'receipt', color: 'text-sky-300', hint: '實際花掉的錢' }
     };
     const UME_TYPES = ['fund', 'income', 'spent'];
@@ -1133,10 +1138,10 @@
       const carried = S.ume.carry ? remaining - (fund + income - spent) : 0;
       $('kpi-grid').innerHTML =
         kpiTile('共同基金（本月可使用）', fund, 'text-amber-300') +
-        kpiTile('收入', income, 'text-emerald-300') +
+        kpiTile('額外收入', income, 'text-emerald-300') +
         kpiTile('花費', spent, 'text-sky-300') +
         kpiTile('剩餘可用', remaining, remaining < 0 ? 'text-rose-300' : 'text-white', carried ? `<div class="text-[10px] text-slate-500 mt-0.5">含上月結轉 ${fmt(carried)}</div>` : '') +
-        `<label class="col-span-2 flex items-center gap-2 text-xs text-slate-300 bg-slate-950/90 border border-slate-800 rounded-xl p-3 cursor-pointer"><input type="checkbox" ${S.ume.carry ? 'checked' : ''} onchange="toggleUmeCarry(this.checked)" class="accent-sky-500" />把上個月剩下的錢結轉到這個月<span class="text-slate-500">（剩餘可用 ＝ 結轉 ＋ 共同基金 ＋ 收入 − 花費）</span></label>` +
+        `<label class="col-span-2 flex items-center gap-2 text-xs text-slate-300 bg-slate-950/90 border border-slate-800 rounded-xl p-3 cursor-pointer"><input type="checkbox" ${S.ume.carry ? 'checked' : ''} onchange="toggleUmeCarry(this.checked)" class="accent-sky-500" />把上個月剩下的錢結轉到這個月<span class="text-slate-500">（剩餘可用 ＝ 結轉 ＋ 共同基金 ＋ 額外收入 − 花費）</span></label>` +
         (remaining < 0 ? `<div class="col-span-2 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-100 text-xs p-3">⚠️ 本月花費已經超過可使用的金額 ${fmt(-remaining)}，請檢查共同基金或花費。</div>` : '');
       $('calendar-card').innerHTML = '';
       $('u-sections').innerHTML = UME_TYPES.map((t) => {
