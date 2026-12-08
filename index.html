@@ -1008,7 +1008,7 @@
     // ----- 總覽：三個人同一個月份放在一起 -----
     function personSummary(m) {
       return withModel(m, () => {
-        const col = colOfKey(model, selKey);
+        const col = colOfKey(model, m === 'ume' ? nowKey() : selKey);
         if (!col) return null;
         const d = monthData(col.ci);
         const income = d.income.reduce((s, i) => s + i.v, 0), budget = sumTotals(d.budget), spent = sumTotals(d.spent), extra = sumTotals(d.extra), bal = sumTotals(d.balance);
@@ -1029,6 +1029,7 @@
       $('u-sections').innerHTML = sums.map(([m, l, s]) => {
         if (!s) return `<div onclick="setUTab('${m}')" class="glass-card rounded-2xl p-4 cursor-pointer"><div class="text-sm font-bold text-white">${l}</div><div class="text-xs text-slate-500 mt-1">${esc(models[m].cols.length ? '這個月沒有資料' : (models[m].error || '還沒有資料'))}</div></div>`;
         const ume = m === 'ume';
+        if (ume) return umeOverviewCard();
         return `<div onclick="setUTab('${m}')" class="glass-card rounded-2xl p-4 space-y-2.5 cursor-pointer">
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-white">${l}</h3><span class="text-[11px] text-sky-300">看明細 ›</span></div>
           <div class="grid grid-cols-2 gap-2">
@@ -1115,7 +1116,7 @@
     }
     const umeRecs = (type, ym) => S.ume.records.filter((r) => r.type === type && r.ym === ym).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     function umeRow(r) {
-      return `<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3 flex items-start justify-between gap-2">
+      return `<div onclick="event.stopPropagation(); openUme('${r.type}', '${r.id}')" class="cursor-pointer rounded-xl bg-slate-900/70 border border-slate-800 active:border-sky-500/60 p-3 flex items-start justify-between gap-2">
         <div class="min-w-0 space-y-0.5">
           <div class="text-[10px] text-sky-300">🕒 ${r.createdAt ? '新增於 ' + fmtTs(r.createdAt) : '（舊紀錄）'}</div>
           <div class="text-sm text-white truncate">${esc(r.item)}</div>
@@ -1124,8 +1125,8 @@
         <div class="flex flex-col items-end gap-1.5 shrink-0">
           <span class="font-mono text-sm text-slate-100">${r.type === 'spent' ? '-' : ''}${fmt(r.amount)}</span>
           <div class="flex gap-1.5">
-            <button type="button" onclick="openUme('${r.type}', '${r.id}')" title="修改" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300"><i data-lucide="pencil" class="w-3 h-3"></i></button>
-            <button type="button" onclick="deleteUme('${r.id}')" title="刪除" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 hover:text-rose-300"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+            <button type="button" onclick="event.stopPropagation(); openUme('${r.type}', '${r.id}')" title="修改" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+            <button type="button" onclick="event.stopPropagation(); deleteUme('${r.id}')" title="刪除" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 hover:text-rose-300"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
           </div>
         </div>
       </div>`;
@@ -1147,17 +1148,35 @@
       $('u-sections').innerHTML = UME_TYPES.map((t) => {
         const m = UME_META[t], list = umeRecs(t, ym);
         const total = list.reduce((s, r) => s + Number(r.amount || 0), 0);
-        return `<div class="glass-card rounded-2xl p-4 space-y-3">
+        return `<div onclick="openUme('${t}')" class="glass-card rounded-2xl p-4 space-y-3 cursor-pointer">
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-white flex items-center gap-2 min-w-0"><i data-lucide="${m.icon}" class="w-4 h-4 ${m.color} shrink-0"></i><span>${m.label}</span><span class="font-mono text-xs ${m.color}">${fmt(total)}</span></h3>
-            <button type="button" onclick="openUme('${t}')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 text-xs font-bold flex items-center gap-1 shrink-0"><i data-lucide="plus" class="w-3.5 h-3.5"></i>新增</button>
+            <button type="button" onclick="event.stopPropagation(); openUme('${t}')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 text-xs font-bold flex items-center gap-1 shrink-0"><i data-lucide="plus" class="w-3.5 h-3.5"></i>新增</button>
           </div>
-          <div class="text-[10px] text-slate-500 -mt-1">${m.hint}</div>
-          ${list.length ? `<div class="space-y-2">${list.map(umeRow).join('')}</div>` : `<div class="text-xs text-slate-500 py-3 text-center">${t === 'fund' ? '還沒有設定本月共同基金，按右上角「＋ 新增」' : '還沒有紀錄'}</div>`}
+          <div class="text-[10px] text-slate-500 -mt-1">${m.hint}　·　點框框空白處就能新增，點下面的項目可以修改</div>
+          ${list.length ? `<div class="space-y-2">${list.map(umeRow).join('')}</div>` : `<div class="text-xs text-slate-500 py-3 text-center">${t === 'fund' ? '還沒有設定本月共同基金，點這個框框新增' : '還沒有紀錄，點這個框框新增'}</div>`}
         </div>`;
       }).join('');
     }
-    function toggleUmeCarry(on) { S.ume.carry = !!on; save(); rebuildModel(); renderAll(); }
+    // UMe 的紀錄放在 UMe App 裡時，改動會即時同步給 Chumi 與 Weeki 兩邊
+    function pushUme() { if (EMBED) parent.postMessage({ mn: 'ume-set', data: S.ume }, '*'); }
+    function toggleUmeCarry(on) { S.ume.carry = !!on; save(); pushUme(); rebuildModel(); renderAll(); }
+
+    // 總覽裡的 UMe：固定看「今天所在的月份」，直接顯示本月新增的金額
+    function umeOverviewCard() {
+      const k = nowKey(), ym = keyToYm(k);
+      const sum = (t) => umeRecs(t, ym).reduce((s, r) => s + Number(r.amount || 0), 0);
+      const fund = sum('fund'), income = sum('income'), spent = sum('spent');
+      const remaining = withModel('ume', () => { const col = colOfKey(model, k); return col ? sumTotals(monthData(col.ci).balance) : 0; });
+      return `<div onclick="setUTab('ume')" class="glass-card rounded-2xl p-4 space-y-2.5 cursor-pointer">
+        <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-white">UMe <span class="text-[11px] font-normal text-sky-300">${(k % 12) + 1} 月（本月）</span></h3><span class="text-[11px] text-sky-300">看明細 ›</span></div>
+        <div class="grid grid-cols-2 gap-2">
+          ${kpiTile('共同基金', fund, 'text-amber-300')}
+          ${kpiTile('額外收入', income, 'text-emerald-300')}
+          ${kpiTile('花費', spent, 'text-sky-300')}
+          ${kpiTile('剩餘可用', remaining, remaining < 0 ? 'text-rose-300' : 'text-white')}
+        </div></div>`;
+    }
 
     let umeType = 'spent';
     function setUmeType(t) {
@@ -1195,13 +1214,13 @@
       if (id) { const r = S.ume.records.find((x) => x.id === id); if (r) Object.assign(r, data); }
       else S.ume.records.push(Object.assign({ id: uid('u'), createdAt: Date.now() }, data));
       selKey = ymToKey(ym);
-      save(); rebuildModel(); closeUme(); renderAll(); toast('已儲存');
+      save(); pushUme(); rebuildModel(); closeUme(); renderAll(); toast('已儲存');
     }
     function deleteUme(id) {
       const r = S.ume.records.find((x) => x.id === id);
       if (!r || !confirm(`確定要刪除「${r.item}  ${fmt(r.amount)}」這筆紀錄嗎？`)) return;
       S.ume.records = S.ume.records.filter((x) => x.id !== id);
-      save(); rebuildModel(); closeUme(); renderAll(); toast('已刪除');
+      save(); pushUme(); rebuildModel(); closeUme(); renderAll(); toast('已刪除');
     }
     function deleteUmeFromModal() { deleteUme($('ume-id').value); }
 
@@ -1741,6 +1760,11 @@
       window.addEventListener('message', (e) => {
         const d = e.data;
         if (d && d.mn === 'tab' && (d.tab === 'uchinn' || d.tab === 'hogiah')) switchTab(d.tab);
+        // 另一支手機改了 UMe 的紀錄（或剛連上雲端）：用 UMe App 傳來的最新資料更新畫面
+        if (d && d.mn === 'ume-data' && d.data && Array.isArray(d.data.records)) {
+          S.ume = { records: d.data.records, carry: !!d.data.carry };
+          save(); rebuildModel(); renderAll();
+        }
       });
     } else {
       setupPwaAssets();
@@ -1749,7 +1773,10 @@
     switchTab('uchinn');
     renderAll();
     lucide.createIcons();
-    if (EMBED) parent.postMessage({ mn: 'ready' }, '*');
+    if (EMBED) {
+      parent.postMessage({ mn: 'ready' }, '*');
+      parent.postMessage({ mn: 'ume-hello', data: S.ume }, '*');   // 雲端還沒有 UMe 紀錄時，把這支手機上的紀錄送上去
+    }
   </script>
 </body>
 </html>
