@@ -204,6 +204,11 @@
               <select id="wish-source" onchange="toggleManualSaved()" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none"></select>
             </label>
             <label id="wish-manual-wrap" class="hidden block text-xs text-slate-300 col-span-2">目前已存金額（手動）<input type="number" inputmode="decimal" id="wish-manual" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none" /></label>
+            <label class="block text-xs text-slate-300 col-span-2">這是誰的願望？
+              <select id="wish-owner" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none">
+                <option value="both">共同的願望</option><option value="chumi">Chumi 的願望</option><option value="weeki">Weeki 的願望</option>
+              </select>
+            </label>
             <label class="block text-xs text-slate-300 col-span-2">備註（選填）<input type="text" id="wish-note" maxlength="40" class="mt-1 w-full bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" /></label>
           </div>
           <div class="flex gap-2">
@@ -342,8 +347,15 @@
       );
     }
     let S = loadState();
+    let lastWishJson = JSON.stringify(S.wishes || []);
     function save() {
       try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { console.warn('save failed', e); }
+      // 放在 UMe 裡面時，願望清單有改動就送給 UMe，由它同步給 Chumi 與 Weeki 兩邊
+      const wj = JSON.stringify(S.wishes || []);
+      if (wj !== lastWishJson) {
+        lastWishJson = wj;
+        if (typeof EMBED !== 'undefined' && EMBED) parent.postMessage({ mn: 'wish-set', data: S.wishes }, '*');
+      }
     }
 
     const $ = (id) => document.getElementById(id);
@@ -1703,7 +1715,7 @@
         return `
           <div class="glass-card rounded-2xl p-4 space-y-2.5 border ${can ? 'border-emerald-500/30' : 'border-slate-800/90'}">
             <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0"><div class="text-base font-bold text-white break-words">${esc(w.name)}</div>${w.note ? `<div class="text-[11px] text-slate-400">${esc(w.note)}</div>` : ''}</div>
+              <div class="min-w-0"><div class="text-base font-bold text-white break-words">${wishOwnerBadge(w.owner)} ${esc(w.name)}</div>${w.note ? `<div class="text-[11px] text-slate-400">${esc(w.note)}</div>` : ''}</div>
               ${status}
             </div>
             <div class="grid grid-cols-3 gap-2 text-center">
@@ -1735,13 +1747,19 @@
             </div>`).join('')}</div></details>` : '';
       lucide.createIcons();
     }
+    function wishOwnerBadge(o) {
+      const k = o === 'chumi' || o === 'weeki' ? o : 'both';
+      const label = { chumi: 'Chumi', weeki: 'Weeki', both: '共同' }[k];
+      const cls = k === 'chumi' ? 'bg-white/15 text-slate-100 border-white/30' : k === 'weeki' ? 'bg-sky-500/20 text-sky-300 border-sky-500/30' : 'bg-pink-500/15 text-pink-200 border-pink-500/30';
+      return `<span class="align-middle px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${cls}">${label}</span>`;
+    }
     function submitWish(e) {
       e.preventDefault();
       const id = $('wish-edit-id').value;
       const name = $('wish-name').value.trim(), price = Number($('wish-price').value);
       if (!name) return toast('請填寫想要的東西');
       if (!Number.isFinite(price) || price <= 0) return toast('請填寫大於 0 的金額');
-      const data = { name, price, source: $('wish-source').value, manual: Number($('wish-manual').value) || 0, note: $('wish-note').value.trim() };
+      const data = { name, price, source: $('wish-source').value, manual: Number($('wish-manual').value) || 0, note: $('wish-note').value.trim(), owner: $('wish-owner').value };
       if (id) { const w = S.wishes.find((x) => x.id === id); if (w) Object.assign(w, data); toast('已更新'); }
       else { S.wishes.push(Object.assign({ id: uid('w'), done: false }, data)); toast('已加入願望清單'); }
       save(); cancelEditWish(); renderWish();
@@ -1750,12 +1768,13 @@
       const w = S.wishes.find((x) => x.id === id); if (!w) return;
       $('wish-edit-id').value = w.id; $('wish-name').value = w.name; $('wish-price').value = w.price;
       $('wish-source').value = w.source || ''; $('wish-manual').value = w.manual || ''; $('wish-note').value = w.note || '';
+      $('wish-owner').value = w.owner === 'chumi' || w.owner === 'weeki' ? w.owner : 'both';
       toggleManualSaved(); $('wish-submit-btn').textContent = '儲存修改'; $('wish-cancel-btn').classList.remove('hidden');
       $('wish-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     function cancelEditWish() {
       ['wish-edit-id', 'wish-name', 'wish-price', 'wish-manual', 'wish-note'].forEach((i) => { $(i).value = ''; });
-      $('wish-source').value = ''; toggleManualSaved();
+      $('wish-source').value = ''; $('wish-owner').value = 'both'; toggleManualSaved();
       $('wish-submit-btn').textContent = '加入願望清單'; $('wish-cancel-btn').classList.add('hidden');
     }
     function deleteWish(id) {
@@ -1773,7 +1792,13 @@
       // 放在 UMe 裡面：底部導覽由 UMe 控制，UMe 會用訊息通知要切到哪個分頁
       window.addEventListener('message', (e) => {
         const d = e.data;
-        if (d && d.mn === 'tab' && (d.tab === 'uchinn' || d.tab === 'hogiah')) switchTab(d.tab);
+        if (d && d.mn === 'tab' && (d.tab === 'uchinn' || d.tab === 'hogiah' || d.tab === 'wish')) switchTab(d.tab);
+        // 另一支手機改了願望清單：用 UMe 傳來的最新清單更新畫面（不再回傳，避免來回重複）
+        if (d && d.mn === 'wish-data' && Array.isArray(d.data)) {
+          S.wishes = d.data;
+          lastWishJson = JSON.stringify(S.wishes);
+          save(); renderWish();
+        }
         // 另一支手機改了 UMe 的紀錄（或剛連上雲端）：用 UMe App 傳來的最新資料更新畫面
         if (d && d.mn === 'ume-data' && d.data && Array.isArray(d.data.records)) {
           S.ume = { records: d.data.records, carry: !!d.data.carry };
@@ -1790,6 +1815,7 @@
     lucide.createIcons();
     if (EMBED) {
       parent.postMessage({ mn: 'ready' }, '*');
+      parent.postMessage({ mn: 'wish-hello', data: S.wishes || [] }, '*');
       parent.postMessage({ mn: 'ume-hello', data: S.ume }, '*');   // 雲端還沒有 UMe 紀錄時，把這支手機上的紀錄送上去
     }
   </script>
