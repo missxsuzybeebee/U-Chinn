@@ -1156,7 +1156,21 @@
           <div class="text-[10px] text-slate-500 -mt-1">${m.hint}　·　點框框空白處就能新增，點下面的項目可以修改</div>
           ${list.length ? `<div class="space-y-2">${list.map(umeRow).join('')}</div>` : `<div class="text-xs text-slate-500 py-3 text-center">${t === 'fund' ? '還沒有設定本月共同基金，點這個框框新增' : '還沒有紀錄，點這個框框新增'}</div>`}
         </div>`;
-      }).join('');
+      }).join('') + umeStatusLine();
+    }
+    // 同步狀態（出問題時一眼看出是哪一邊）
+    let umeMeta = null;
+    const UME_SYNC_VER = 'v39';
+    function umeStatusLine() {
+      let s;
+      if (!EMBED) s = '單獨開啟 UChinn：紀錄只存在這支手機';
+      else if (!umeMeta) s = '⏳ 等待 UMe 回報同步狀態…';
+      else if (!umeMeta.online) s = '⚪ 離線：紀錄只存在這支手機（請確認 UMe 右上角是綠色同步）';
+      else if (umeMeta.err) s = '⚠️ 雲端寫入失敗：' + umeMeta.err;
+      else if (umeMeta.state === 'exists') s = '✅ 已同步，配對碼 ' + umeMeta.room + '，雲端最後更新 ' + (umeMeta.cloudAt ? fmtTs(umeMeta.cloudAt) : '—');
+      else if (umeMeta.state === 'missing') s = '🟡 已連線，雲端還沒有 UMe 紀錄（新增第一筆後就會同步），配對碼 ' + umeMeta.room;
+      else s = '⏳ 正在連線雲端，配對碼 ' + umeMeta.room;
+      return `<div class="text-[10px] text-slate-500 text-center leading-relaxed px-2 pb-1">${esc(s)}<br>本機 ${S.ume.records.length} 筆紀錄　·　同步程式 ${UME_SYNC_VER}</div>`;
     }
     // UMe 的紀錄放在 UMe App 裡時，改動會即時同步給 Chumi 與 Weeki 兩邊
     function pushUme() { if (EMBED) parent.postMessage({ mn: 'ume-set', data: S.ume }, '*'); }
@@ -1763,6 +1777,7 @@
         // 另一支手機改了 UMe 的紀錄（或剛連上雲端）：用 UMe App 傳來的最新資料更新畫面
         if (d && d.mn === 'ume-data' && d.data && Array.isArray(d.data.records)) {
           S.ume = { records: d.data.records, carry: !!d.data.carry };
+          umeMeta = d.meta || null;
           save(); rebuildModel(); renderAll();
         }
       });
